@@ -1022,3 +1022,159 @@ func writeMockPackageJson(fs afero.Fs, path string, version string) error {
 	e = writeFile(fs, packageJsonPath, contents)
 	return e
 }
+
+func TestUnignoreTerraformLockFile(t *testing.T) {
+	const path = "terraform/envs/env/comp/.gitignore"
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{"no such line", "node_modules\n.terraform\n", "node_modules\n.terraform\n"},
+		{"line present once", "node_modules\n.terraform\n.terraform.lock.hcl\ntsconfig.tsbuildinfo\n", "node_modules\n.terraform\ntsconfig.tsbuildinfo\n"},
+		{"line present twice", ".terraform.lock.hcl\nnode_modules\n.terraform.lock.hcl\n", "node_modules\n"},
+		{"first line", ".terraform.lock.hcl\nnode_modules\n", "node_modules\n"},
+		{"only line", ".terraform.lock.hcl\n", ""},
+		{"crlf", "node_modules\r\n.terraform.lock.hcl\r\ndist\r\n", "node_modules\r\ndist\r\n"},
+		{"trailing whitespace", "node_modules\n.terraform.lock.hcl  \t\ndist\n", "node_modules\ndist\n"},
+		{"trailing whitespace and crlf", "node_modules\r\n.terraform.lock.hcl \r\ndist\r\n", "node_modules\r\ndist\r\n"},
+		{"last line without trailing newline", "node_modules\n.terraform.lock.hcl", "node_modules\n"},
+		{"other line without trailing newline", ".terraform.lock.hcl\nnode_modules", "node_modules"},
+		{
+			"similar lines are kept",
+			"*.terraform.lock.hcl\n!.terraform.lock.hcl\n# .terraform.lock.hcl\n/.terraform.lock.hcl\n .terraform.lock.hcl\n.terraform.lock.hcl.bak\n.terraform.lock.hcl\\ \nfoo/.terraform.lock.hcl\n",
+			"*.terraform.lock.hcl\n!.terraform.lock.hcl\n# .terraform.lock.hcl\n/.terraform.lock.hcl\n .terraform.lock.hcl\n.terraform.lock.hcl.bak\n.terraform.lock.hcl\\ \nfoo/.terraform.lock.hcl\n",
+		},
+		{"empty file", "", ""},
+		{"blank lines kept", "a\n\n.terraform.lock.hcl\n\nb\n", "a\n\n\nb\n"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := require.New(t)
+			fs := afero.NewMemMapFs()
+			r.NoError(afero.WriteFile(fs, path, []byte(tt.in), 0600))
+
+			r.NoError(unignoreTerraformLockFile(fs, path))
+			got, err := afero.ReadFile(fs, path)
+			r.NoError(err)
+			r.Equal(tt.want, string(got))
+			info, err := fs.Stat(path)
+			r.NoError(err)
+			r.Equal(os.FileMode(0600), info.Mode().Perm())
+
+			// idempotent
+			r.NoError(unignoreTerraformLockFile(fs, path))
+			again, err := afero.ReadFile(fs, path)
+			r.NoError(err)
+			r.Equal(tt.want, string(again))
+		})
+	}
+
+	t.Run("absent file", func(t *testing.T) {
+		r := require.New(t)
+		fs := afero.NewMemMapFs()
+		r.NoError(unignoreTerraformLockFile(fs, path))
+		_, err := fs.Stat(path)
+		r.True(os.IsNotExist(err))
+	})
+}
+
+func TestApplyEnvsTerraformLockGitignore(t *testing.T) {
+	tmpl := templates.Templates
+	cdktf := v2.ComponentKindCDKTF
+	terraconstruct := v2.ComponentKindTerraConstruct
+	const existing = "terraform/envs/env1/existing/.gitignore"
+	// a create-once .gitignore written by an older fogg, with a user-added line
+	const existingContent = "node_modules\r\n.terraform\r\n.terraform.lock.hcl\r\n# user: .terraform.lock.hcl\r\ncustom-output\r\n"
+
+	config := func(enabled bool) *v2.Config {
+		return &v2.Config{
+			Defaults: v2.Defaults{
+				Common: v2.Common{
+					TerraformVersion: util.Ptr("1.7.5"),
+					Owner:            util.Ptr("owner"),
+					Project:          util.Ptr("project"),
+					Backend: &v2.Backend{
+						Kind:    util.Ptr(string(plan.BackendKindS3)),
+						Bucket:  util.Ptr("bucket"),
+						Region:  util.Ptr("region"),
+						Profile: util.Ptr("profile"),
+					},
+					Tools: &v2.Tools{TerraformLock: &v2.TerraformLock{Enabled: util.Ptr(enabled)}},
+				},
+			},
+			Envs: map[string]v2.Env{
+				"env1": {
+					Components: map[string]v2.Component{
+						"tf":       {},
+						"existing": {Kind: &cdktf},
+						"new":      {Kind: &terraconstruct},
+					},
+				},
+			},
+		}
+	}
+	apply := func(r *require.Assertions, fs afero.Fs, enabled bool) {
+		p, err := plan.Eval(config(enabled))
+		r.NoError(err)
+		_, err = applyEnvs(fs, p, nil, nil, tmpl.Env, tmpl.Components, tmpl.Common, tmpl.TurboComponent)
+		r.NoError(err)
+	}
+	read := func(r *require.Assertions, fs afero.Fs, path string) string {
+		b, err := afero.ReadFile(fs, path)
+		r.NoError(err)
+		return string(b)
+	}
+
+	t.Run("enabled", func(t *testing.T) {
+		r := require.New(t)
+		fs, d, err := util.TestFs() // the terraform component templates contain symlinks
+		r.NoError(err)
+		defer os.RemoveAll(d)
+		r.NoError(fs.MkdirAll(filepath.Dir(existing), 0755))
+		r.NoError(afero.WriteFile(fs, existing, []byte(existingContent), 0644))
+
+		apply(r, fs, true)
+
+		r.Equal("node_modules\r\n.terraform\r\n# user: .terraform.lock.hcl\r\ncustom-output\r\n", read(r, fs, existing))
+		created := read(r, fs, "terraform/envs/env1/new/.gitignore")
+		r.Contains(created, "\n.terraform\n")
+		r.NotContains(created, ".terraform.lock.hcl")
+		r.NotContains(read(r, fs, "terraform/envs/env1/existing/.fogg-component.yaml"), "terraform_lock")
+		r.Contains(read(r, fs, "terraform/envs/env1/existing/Makefile"), "\nlock:")
+		r.Contains(read(r, fs, "terraform/envs/env1/Makefile"), "TERRAFORM_COMPONENTS=existing new tf\n")
+
+		// a second apply changes nothing
+		apply(r, fs, true)
+		r.Equal("node_modules\r\n.terraform\r\n# user: .terraform.lock.hcl\r\ncustom-output\r\n", read(r, fs, existing))
+	})
+
+	t.Run("disabled leaves the .gitignore files alone", func(t *testing.T) {
+		r := require.New(t)
+		fs, d, err := util.TestFs() // the terraform component templates contain symlinks
+		r.NoError(err)
+		defer os.RemoveAll(d)
+		r.NoError(fs.MkdirAll(filepath.Dir(existing), 0755))
+		r.NoError(afero.WriteFile(fs, existing, []byte(existingContent), 0644))
+
+		apply(r, fs, false)
+
+		r.Equal(existingContent, read(r, fs, existing))
+		r.Contains(read(r, fs, "terraform/envs/env1/new/.gitignore"), "\n.terraform.lock.hcl\n")
+		r.NotContains(read(r, fs, "terraform/envs/env1/existing/Makefile"), "lock")
+		r.Contains(read(r, fs, "terraform/envs/env1/Makefile"), "TERRAFORM_COMPONENTS=tf\n")
+	})
+
+	t.Run("turning it off does not re-add the line", func(t *testing.T) {
+		r := require.New(t)
+		fs, d, err := util.TestFs() // the terraform component templates contain symlinks
+		r.NoError(err)
+		defer os.RemoveAll(d)
+		apply(r, fs, true)
+		r.NotContains(read(r, fs, "terraform/envs/env1/existing/.gitignore"), ".terraform.lock.hcl")
+
+		apply(r, fs, false)
+		r.NotContains(read(r, fs, "terraform/envs/env1/existing/.gitignore"), ".terraform.lock.hcl")
+	})
+}

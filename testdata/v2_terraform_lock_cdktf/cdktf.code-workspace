@@ -1,0 +1,12 @@
+{
+  "folders": [
+    {
+      "name": "env-test-construct",
+      "path": "terraform/envs/test/construct",
+    },
+    {
+      "name": "env-test-lambda",
+      "path": "terraform/envs/test/lambda",
+    },
+  ],
+}

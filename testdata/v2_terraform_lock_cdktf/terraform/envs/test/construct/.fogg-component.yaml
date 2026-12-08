@@ -1,0 +1,315 @@
+path_to_repo_root: ../../../../
+terraform_version: 1.7.5
+account_backends: {}
+all_accounts: {}
+backend:
+    kind: s3
+    s3:
+        account_id: "123456789012"
+        account_name: ""
+        bucket: buck
+        dynamo_table: null
+        key_path: terraform/proj/envs/test/components/construct.tfstate
+        profile: null
+        region: us-west-2
+        role_arn: arn:aws:iam::123456789012:role/role
+component_backends:
+    app:
+        kind: s3
+        s3:
+            account_id: "123456789012"
+            account_name: ""
+            bucket: buck
+            dynamo_table: null
+            key_path: terraform/proj/envs/test/components/app.tfstate
+            profile: null
+            region: us-west-2
+            role_arn: arn:aws:iam::123456789012:role/role
+    construct:
+        kind: s3
+        s3:
+            account_id: "123456789012"
+            account_name: ""
+            bucket: buck
+            dynamo_table: null
+            key_path: terraform/proj/envs/test/components/construct.tfstate
+            profile: null
+            region: us-west-2
+            role_arn: arn:aws:iam::123456789012:role/role
+    lambda:
+        kind: s3
+        s3:
+            account_id: "123456789012"
+            account_name: ""
+            bucket: buck
+            dynamo_table: null
+            key_path: terraform/proj/envs/test/components/lambda.tfstate
+            profile: null
+            region: us-west-2
+            role_arn: arn:aws:iam::123456789012:role/role
+autoplan_relative_globs: []
+autoplan_files: []
+atlantis_custom_workflow: null
+locals_block: {}
+component_backends_filtered: false
+env: test
+extra_vars: {}
+name: construct
+owner: foo@example.com
+project: proj
+providers_configuration:
+    assert:
+        enabled: true
+        version: 0.0.1
+    auth0: null
+    aws:
+        account_id: "123456789012"
+        alias: null
+        profile: null
+        region: us-west-2
+        role_arn: arn:aws:iam::123456789012:role/role
+        default_tags:
+            enabled: false
+        ignore_tags:
+            enabled: false
+    aws_regional_providers: []
+    bless: null
+    datadog: null
+    github: null
+    grafana: null
+    heroku: null
+    kubernetes: null
+    okta: null
+    sentry: null
+    snowflake: null
+    tfe: null
+    sops: null
+required_providers: {}
+provider_versions:
+    archive:
+        source: hashicorp/archive
+        version: ~> 2.0
+    assert:
+        source: bwoznicki/assert
+        version: 0.0.1
+    aws:
+        source: hashicorp/aws
+        version: 5.0.0
+    local:
+        source: hashicorp/local
+        version: ~> 2.0
+    "null":
+        source: hashicorp/null
+        version: ~> 3.0
+    okta-head:
+        source: okta/okta
+        version: ~> 3.30
+    random:
+        source: hashicorp/random
+        version: ~> 3.4
+    tls:
+        source: hashicorp/tls
+        version: ~> 3.0
+integration_registry: null
+cdktf_dependencies:
+    '@cdktn/provider-aws': ^26.0.0
+    '@cdktn/provider-cloudflare': ^17.0.0
+    '@cdktn/provider-datadog': ^17.0.0
+    '@vincenthsh/cdktf-fogg-helpers': ^6.0.0
+    cdktn: ^0.25.1
+    constructs: ^10.7.2
+    terraconstructs: ^0.2.21
+cdktf_dev_dependencies:
+    '@swc/core': ^1.10.12
+    '@types/eslint-config-prettier': ^6.11.3
+    '@types/node': ^22.10.0
+    '@typescript-eslint/eslint-plugin': ^8.22.0
+    '@typescript-eslint/parser': ^8.22.0
+    cdktn-cli: ^0.25.1
+    eslint: ^9.19.0
+    eslint-config-prettier: ^9.1.0
+    eslint-config-turbo: ^2.3.4
+    eslint-plugin-only-warn: ^1.1.0
+    eslint-plugin-turbo: ^2.3.4
+    globals: ^15.14.0
+    prettier: ^3.4.2
+    ts-node: ^10.9.2
+    typescript: ^5.9.2
+    typescript-eslint: ^8.22.0
+cdktf_scripts:
+    ca:login: pnpm -w run ca:login
+    clean: rm -rf .turbo && rm -rf node_modules && rm -rf dist && rm -rf coverage
+    get: cdktn get
+    lint: eslint
+    prettier: prettier --write .
+    synth: ts-node --swc -P ./tsconfig.json src/index.ts
+    type-check: tsc --noEmit
+package_fields: {}
+tf_lint:
+    enabled: false
+travisci:
+    cicomponent:
+        enabled: false
+        buildevents: false
+        awsprofilename: ""
+        awsrolename: ""
+        awsregion: ""
+        awsaccountid: ""
+        command: ""
+circleci:
+    cicomponent:
+        enabled: false
+        buildevents: false
+        awsprofilename: ""
+        awsrolename: ""
+        awsregion: ""
+        awsaccountid: ""
+        command: ""
+    sshfingerprints: []
+githubactionsci:
+    cicomponent:
+        enabled: false
+        buildevents: false
+        awsprofilename: ""
+        awsrolename: ""
+        awsregion: ""
+        awsaccountid: ""
+        command: ""
+kind: terraconstruct
+module_source: null
+module_name: null
+module_for_each: null
+providers: {}
+variables: []
+outputs: []
+modules: []
+global:
+    path_to_repo_root: ../../
+    terraform_version: 1.7.5
+    account_backends: {}
+    all_accounts: {}
+    backend:
+        kind: s3
+        s3:
+            account_id: "123456789012"
+            account_name: ""
+            bucket: buck
+            dynamo_table: null
+            key_path: terraform/proj/global.tfstate
+            profile: null
+            region: us-west-2
+            role_arn: arn:aws:iam::123456789012:role/role
+    component_backends: {}
+    autoplan_relative_globs: []
+    autoplan_files: []
+    atlantis_custom_workflow: null
+    locals_block: {}
+    component_backends_filtered: false
+    env: ""
+    extra_vars: {}
+    name: global
+    owner: foo@example.com
+    project: proj
+    providers_configuration:
+        assert:
+            enabled: true
+            version: 0.0.1
+        auth0: null
+        aws:
+            account_id: "123456789012"
+            alias: null
+            profile: null
+            region: us-west-2
+            role_arn: arn:aws:iam::123456789012:role/role
+            default_tags:
+                enabled: false
+            ignore_tags:
+                enabled: false
+        aws_regional_providers: []
+        bless: null
+        datadog: null
+        github: null
+        grafana: null
+        heroku: null
+        kubernetes: null
+        okta: null
+        sentry: null
+        snowflake: null
+        tfe: null
+        sops: null
+    required_providers: {}
+    provider_versions:
+        archive:
+            source: hashicorp/archive
+            version: ~> 2.0
+        assert:
+            source: bwoznicki/assert
+            version: 0.0.1
+        aws:
+            source: hashicorp/aws
+            version: 5.0.0
+        local:
+            source: hashicorp/local
+            version: ~> 2.0
+        "null":
+            source: hashicorp/null
+            version: ~> 3.0
+        okta-head:
+            source: okta/okta
+            version: ~> 3.30
+        random:
+            source: hashicorp/random
+            version: ~> 3.4
+        tls:
+            source: hashicorp/tls
+            version: ~> 3.0
+    integration_registry: null
+    cdktf_dependencies: {}
+    cdktf_dev_dependencies: {}
+    cdktf_scripts:
+        ca:login: pnpm -w run ca:login
+        clean: rm -rf .turbo && rm -rf node_modules && rm -rf dist && rm -rf coverage
+        get: cdktn get
+        lint: eslint
+        prettier: prettier --write .
+        synth: ts-node --swc -P ./tsconfig.json src/index.ts
+        type-check: tsc --noEmit
+    package_fields: {}
+    tf_lint:
+        enabled: false
+    travisci:
+        cicomponent:
+            enabled: false
+            buildevents: false
+            awsprofilename: ""
+            awsrolename: ""
+            awsregion: ""
+            awsaccountid: ""
+            command: ""
+    circleci:
+        cicomponent:
+            enabled: false
+            buildevents: false
+            awsprofilename: ""
+            awsrolename: ""
+            awsregion: ""
+            awsaccountid: ""
+            command: ""
+        sshfingerprints: []
+    githubactionsci:
+        cicomponent:
+            enabled: false
+            buildevents: false
+            awsprofilename: ""
+            awsrolename: ""
+            awsregion: ""
+            awsaccountid: ""
+            command: ""
+    module_source: null
+    module_name: null
+    module_for_each: null
+    providers: {}
+    variables: []
+    outputs: []
+    modules: []
+    global: null

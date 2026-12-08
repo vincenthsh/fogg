@@ -524,7 +524,13 @@ func applyEnvs(
 				}
 			} else if kind == v2.ComponentKindCDKTF || kind == v2.ComponentKindTerraConstruct {
 				logrus.Warn("module invocations not templated for kind CDKTF")
-				writeYamlFile(fs, componentPlan, fmt.Sprintf("%s/.fogg-component.yaml", path))
+				writeYamlFile(fs, withoutTerraformLock(componentPlan), fmt.Sprintf("%s/.fogg-component.yaml", path))
+				if componentPlan.TerraformLock.Enabled {
+					err = unignoreTerraformLockFile(fs, filepath.Join(path, ".gitignore"))
+					if err != nil {
+						return nil, err
+					}
+				}
 			}
 		}
 	}
@@ -824,6 +830,61 @@ func createFile(dest afero.Fs, path string, sourceFile io.Reader) error {
 	} else {
 		logrus.Infof("%s skipped", path)
 	}
+	return nil
+}
+
+// withoutTerraformLock returns a copy of c (and of its global component) without the
+// terraform_lock plan. terraform_lock only drives Makefiles and .gitignore files; keeping
+// it out of .fogg-component.yaml, which the cdktf stacks read and turbo hashes as a synth
+// input, means turning the feature on or off can not change that file or the synth output.
+func withoutTerraformLock(c plan.Component) plan.Component {
+	c.TerraformLock = plan.TerraformLock{}
+	if c.Global != nil {
+		global := withoutTerraformLock(*c.Global)
+		c.Global = &global
+	}
+	return c
+}
+
+// terraformLockFile is the dependency lock file terraform_lock commits
+const terraformLockFile = ".terraform.lock.hcl"
+
+// unignoreTerraformLockFile removes every line that is exactly ".terraform.lock.hcl"
+// (ignoring trailing whitespace and a CR) from the .gitignore at path, so the lock file
+// of a cdktf or terraconstruct component can be committed: their create-once .gitignore
+// ignores it and a deeper .gitignore takes precedence over the repo root one. Every other
+// byte is kept. It is a no-op when the file does not exist or has no such line.
+func unignoreTerraformLockFile(dest afero.Fs, path string) error {
+	info, err := dest.Stat(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return errs.WrapUserf(err, "unable to stat %s", path)
+	}
+	in, err := afero.ReadFile(dest, path)
+	if err != nil {
+		return errs.WrapUserf(err, "unable to read %s", path)
+	}
+
+	out := make([]byte, 0, len(in))
+	removed := 0
+	for _, line := range bytes.SplitAfter(in, []byte("\n")) {
+		if string(bytes.TrimRight(line, " \t\r\n")) == terraformLockFile {
+			removed++
+			continue
+		}
+		out = append(out, line...)
+	}
+	if removed == 0 {
+		return nil
+	}
+
+	err = afero.WriteFile(dest, path, out, info.Mode().Perm())
+	if err != nil {
+		return errs.WrapUserf(err, "unable to write %s", path)
+	}
+	logrus.Infof("%s: removed %s so the terraform lock file can be committed (terraform_lock is enabled)", path, terraformLockFile)
 	return nil
 }
 

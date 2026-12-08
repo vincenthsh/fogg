@@ -379,7 +379,7 @@ var terraformLockMinVersion = goVersion.Must(goVersion.NewVersion("1.4.0"))
 
 // ValidateToolsTerraformLock checks that terraform_lock is only set under
 // defaults.tools, that its platforms are well formed and, when enabled, that
-// every terraform component uses terraform >= 1.4.0.
+// every component (of any kind) uses terraform >= 1.4.0.
 func (c *Config) ValidateToolsTerraformLock() error {
 	var errs *multierror.Error
 
@@ -434,9 +434,6 @@ func (c *Config) ValidateToolsTerraformLock() error {
 	checkVersion("global", c.Defaults.Common, c.Global.Common)
 	for envName, env := range c.Envs {
 		for componentName, component := range env.Components {
-			if component.Kind.GetOrDefault() != ComponentKindTerraform {
-				continue
-			}
 			checkVersion(fmt.Sprintf("envs/%s/%s", envName, componentName), c.Defaults.Common, env.Common, component.Common)
 		}
 	}

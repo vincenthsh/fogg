@@ -1,0 +1,35 @@
+version: 2
+defaults:
+  backend:
+    bucket: buck
+    role: role
+    account_id: 123456789012
+    region: us-west-2
+  owner: foo@example.com
+  project: proj
+  tools:
+    atlantis:
+      enabled: true
+      version: 3
+    terraform_lock:
+      enabled: true
+      platforms:
+        - linux_amd64
+        - darwin_arm64
+  providers:
+    aws:
+      account_id: 123456789012
+      role: role
+      region: us-west-2
+      version: 5.0.0
+  terraform_version: 1.7.5
+turbo:
+  enabled: true
+envs:
+  test:
+    components:
+      app: {}
+      lambda:
+        kind: cdktf
+      construct:
+        kind: terraconstruct

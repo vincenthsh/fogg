@@ -70,8 +70,8 @@ type ComponentCommon struct {
 	PackageJsonFields    map[string]any    `yaml:"package_fields"`
 
 	TfLint TfLint `yaml:"tf_lint"`
-	// TerraformLock is the repo-level terraform_lock plan, set on terraform-kind
-	// components only (zero value when disabled)
+	// TerraformLock is the repo-level terraform_lock plan, set on every component
+	// (zero value when disabled)
 	TerraformLock TerraformLock `yaml:"terraform_lock,omitempty"`
 
 	TravisCI        TravisCIComponent
@@ -406,11 +406,14 @@ type Env struct {
 	EKS        *v2.EKSConfig        `yaml:"eks"`
 }
 
-// TerraformComponents returns the sorted names of this env's terraform-kind components
-func (e Env) TerraformComponents() []string {
+// LockComponents returns the sorted names of the components the env `make lock`
+// target runs in: terraform-kind components always (their lock target reports when
+// terraform_lock is disabled) and, with terraform_lock enabled, cdktf and
+// terraconstruct components, which only have a lock target then.
+func (e Env) LockComponents() []string {
 	names := []string{}
 	for name, c := range e.Components {
-		if c.Kind.GetOrDefault() == v2.ComponentKindTerraform {
+		if c.Kind.GetOrDefault() == v2.ComponentKindTerraform || c.TerraformLock.Enabled {
 			names = append(names, name)
 		}
 	}
@@ -745,9 +748,7 @@ func (p *Plan) buildEnvs(conf *v2.Config) (map[string]Env, error) {
 			}
 
 			componentPlan.ComponentCommon = resolveComponentCommon(defaults.Common, envConf.Common, componentConf.Common)
-			if componentConf.Kind.GetOrDefault() == v2.ComponentKindTerraform {
-				componentPlan.TerraformLock = p.TerraformLock
-			}
+			componentPlan.TerraformLock = p.TerraformLock
 			accountRemoteStates := v2.ResolveOptionalStringSlice(v2.DependsOnAccountsGetter, defaults.Common, envConf.Common, componentConf.Common)
 			accountBackends := map[string]Backend{}
 			for k, v := range p.Accounts {

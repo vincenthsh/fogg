@@ -270,7 +270,7 @@ func TestTerraformLock(t *testing.T) {
 	r.Equal(expected, plan.Global.TerraformLock)
 	r.Equal(expected, plan.Accounts["foo"].TerraformLock)
 	r.Equal(expected, plan.Envs["staging"].Components["app"].TerraformLock)
-	r.Equal([]string{"app", "db"}, plan.Envs["staging"].TerraformComponents())
+	r.Equal([]string{"app", "db"}, plan.Envs["staging"].LockComponents())
 
 	r.Len(plan.Atlantis.RepoCfg.Projects, 2)
 	for _, p := range plan.Atlantis.RepoCfg.Projects {
@@ -291,7 +291,7 @@ func TestTerraformLockDisabled(t *testing.T) {
 	}
 }
 
-func TestTerraformLockSkipsNonTerraformComponents(t *testing.T) {
+func TestTerraformLockCdktfComponents(t *testing.T) {
 	r := require.New(t)
 
 	b, e := util.TestFile("v2_cdktf_components")
@@ -301,22 +301,27 @@ func TestTerraformLockSkipsNonTerraformComponents(t *testing.T) {
 	r.NoError(afero.WriteFile(fs, "fogg.yml", b, 0644))
 	c, err := v2.ReadConfig(fs, b, "fogg.yml")
 	r.NoError(err)
-	c.Defaults.Tools.TerraformLock = &v2.TerraformLock{Enabled: util.Ptr(true)}
 
+	// disabled: the env lock target only visits terraform-kind components
 	plan, err := Eval(c)
 	r.NoError(err)
-
 	env := plan.Envs["test"]
-	r.Equal([]string{"app", "empty", "network-old"}, env.TerraformComponents())
-	r.True(env.Components["app"].TerraformLock.Enabled)
-	r.Equal(v2.DefaultTerraformLockPlatforms, env.Components["app"].TerraformLock.Platforms)
-	r.False(env.Components["lambda"].TerraformLock.Enabled)
+	r.Equal([]string{"app", "empty", "network-old"}, env.LockComponents())
+	r.Equal(TerraformLock{}, env.Components["lambda"].TerraformLock)
 
+	c.Defaults.Tools.TerraformLock = &v2.TerraformLock{Enabled: util.Ptr(true)}
+	plan, err = Eval(c)
+	r.NoError(err)
+
+	env = plan.Envs["test"]
+	r.Equal([]string{"app", "empty", "lambda", "network", "network-old"}, env.LockComponents())
+	expected := TerraformLock{Enabled: true, Platforms: v2.DefaultTerraformLockPlatforms}
+	for _, name := range []string{"app", "lambda", "network"} {
+		r.Equal(expected, env.Components[name].TerraformLock, name)
+	}
+
+	r.NotEmpty(plan.Atlantis.RepoCfg.Projects)
 	for _, p := range plan.Atlantis.RepoCfg.Projects {
-		if *p.Name == "test_lambda" || *p.Name == "test_network" {
-			r.NotContains(p.Autoplan.WhenModified, ".terraform.lock.hcl", *p.Name)
-		} else {
-			r.Contains(p.Autoplan.WhenModified, ".terraform.lock.hcl", *p.Name)
-		}
+		r.Contains(p.Autoplan.WhenModified, ".terraform.lock.hcl", *p.Name)
 	}
 }
