@@ -2,7 +2,7 @@
 # Make improvements in fogg, so that everyone can benefit.
 
 COMPONENTS={{ .Components | dict | keys | sortAlpha | join " "}}
-TERRAFORM_COMPONENTS={{ .TerraformComponents | join " " }}
+TERRAFORM_COMPONENTS={{ .LockComponents | join " " }}
 
 all:
 .PHONY: all

@@ -1,0 +1,7 @@
+{
+  "eslint.workingDirectories":  [
+    "terraform/envs/test/app",
+    "terraform/envs/test/construct",
+    "terraform/envs/test/lambda"
+  ]
+}

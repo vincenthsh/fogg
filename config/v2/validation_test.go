@@ -630,6 +630,7 @@ func TestValidateToolsTerraformLock(t *testing.T) {
 		return Common{TerraformVersion: util.Ptr(v)}
 	}
 	cdktf := ComponentKindCDKTF
+	terraconstruct := ComponentKindTerraConstruct
 
 	var cases = []struct {
 		label   string
@@ -769,9 +770,41 @@ func TestValidateToolsTerraformLock(t *testing.T) {
 			wantErr: `envs/dev/web has unparseable terraform_version "latest"`,
 		},
 		{
-			label: "non-terraform components are not checked",
+			label: "cdktf component terraform version too old",
 			config: &Config{
 				Defaults: Defaults{Common: Common{TerraformVersion: util.Ptr("1.7.5"), Tools: lock(true)}},
+				Envs: map[string]Env{
+					"dev": {Components: map[string]Component{"web": {Common: version("1.3.0"), Kind: &cdktf}}},
+				},
+			},
+			wantErr: "but envs/dev/web uses terraform_version 1.3.0",
+		},
+		{
+			label: "terraconstruct component terraform version too old",
+			config: &Config{
+				Defaults: Defaults{Common: Common{TerraformVersion: util.Ptr("1.7.5"), Tools: lock(true)}},
+				Envs: map[string]Env{
+					"dev": {Components: map[string]Component{"web": {Common: version("1.3.0"), Kind: &terraconstruct}}},
+				},
+			},
+			wantErr: "but envs/dev/web uses terraform_version 1.3.0",
+		},
+		{
+			label: "cdktf and terraconstruct components with recent terraform",
+			config: &Config{
+				Defaults: Defaults{Common: Common{TerraformVersion: util.Ptr("1.7.5"), Tools: lock(true)}},
+				Envs: map[string]Env{
+					"dev": {Components: map[string]Component{
+						"a": {Kind: &cdktf},
+						"b": {Common: version("1.4.0"), Kind: &terraconstruct},
+					}},
+				},
+			},
+		},
+		{
+			label: "disabled ignores old terraform in cdktf components",
+			config: &Config{
+				Defaults: Defaults{Common: Common{TerraformVersion: util.Ptr("1.7.5"), Tools: lock(false)}},
 				Envs: map[string]Env{
 					"dev": {Components: map[string]Component{"web": {Common: version("1.3.0"), Kind: &cdktf}}},
 				},

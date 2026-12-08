@@ -51,6 +51,7 @@ func TestIntegration(t *testing.T) {
 		{"v2_cdktf_components"},
 		{"v2_terraconstruct_components"},
 		{"v2_terraform_lock"},
+		{"v2_terraform_lock_cdktf"},
 		{"generic_providers_yaml"},
 	}
 

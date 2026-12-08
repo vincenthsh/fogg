@@ -192,12 +192,13 @@ The currently supported CI tools are:
   - `enabled` - boolean, enable this CI tool
 - `terraform_lock` - repo-level, only valid under `defaults.tools` (setting it on an account, env,
   component, `global` or `tfe` is a validation error)
-  - `enabled` - boolean, default `false`. Commit `.terraform.lock.hcl` files for terraform components:
-    the repo root `.gitignore` stops ignoring them, every terraform component gets a
-    [`make lock`](make_targets/lock.md) target, `make init` runs `terraform init -lockfile=readonly`
-    (and fails with a hint to run `make lock` when the lock file is missing or out of date) and,
-    with Atlantis enabled, `.terraform.lock.hcl` is added to each project's `autoplan.when_modified`.
-    Requires `terraform_version` >= 1.4.0 for every terraform component.
+  - `enabled` - boolean, default `false`. Commit `.terraform.lock.hcl` files for all components
+    (terraform, `cdktf` and `terraconstruct`): the repo root `.gitignore` stops ignoring them, every
+    component gets a [`make lock`](make_targets/lock.md) target, `make init` (terraform components)
+    and `make check-plan` (`cdktf` and `terraconstruct` components) run
+    `terraform init -lockfile=readonly` (and fail with a hint to run `make lock` when the lock file is
+    missing or out of date) and, with Atlantis enabled, `.terraform.lock.hcl` is added to each
+    project's `autoplan.when_modified`. Requires `terraform_version` >= 1.4.0 for every component.
   - `platforms` - list of `<os>_<arch>` strings to record provider checksums for in `make lock`,
     default `[linux_amd64, linux_arm64, darwin_arm64]`. Include every platform terraform runs on
     (CI, Atlantis, developer machines); on other platforms `make init` warns and skips the plugin cache
@@ -220,10 +221,15 @@ The currently supported CI tools are:
   packages; since terraform 1.4 the plugin cache (`TF_PLUGIN_CACHE_DIR`, which fogg sets) is only
   used for packages whose checksum for the current platform is in the lock file.
 
-  Limitation: only terraform-kind components (accounts, `global`, `tfe` and env components without
-  a `kind` or with `kind: terraform`) are covered. `cdktf` and `terraconstruct` components keep
-  their own `.gitignore` (which ignores `.terraform.lock.hcl`) and have no `lock` target; the
-  env and repo `make lock` targets skip them.
+  `cdktf` and `terraconstruct` components: their provider versions come from the synthesized
+  `cdk.tf.json`, which follows the npm provider packages (`@cdktn/provider-*`), so `pnpm-lock.yaml`
+  and `.terraform.lock.hcl` together pin them: `make lock` synthesizes first, then locks what the
+  synthesized configuration requires. Each of these components has its own create-once
+  `.gitignore`, which takes precedence over the repo root one and, when fogg created it,
+  ignores `.terraform.lock.hcl`. While `terraform_lock` is enabled, `fogg apply` removes lines that
+  are exactly `.terraform.lock.hcl` from those files (other lines, including your own, are kept)
+  and logs each file it changes. Turning `terraform_lock` off again does not add the line back:
+  delete the committed lock files or re-add the line yourself if you want them ignored again.
 
 ## envs
 
