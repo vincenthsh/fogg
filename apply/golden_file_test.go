@@ -50,6 +50,7 @@ func TestIntegration(t *testing.T) {
 		{"v2_atlantis_custom_workflow"},
 		{"v2_cdktf_components"},
 		{"v2_terraconstruct_components"},
+		{"v2_terraform_lock"},
 		{"generic_providers_yaml"},
 	}
 

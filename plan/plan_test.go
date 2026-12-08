@@ -259,3 +259,64 @@ func TestGrafanaProvider(t *testing.T) {
 	// disabled(plan.Accounts["foo"].ComponentCommon)
 	enabled(plan.Envs["prod"].Components["hero"].ComponentCommon)
 }
+
+func TestTerraformLock(t *testing.T) {
+	r := require.New(t)
+
+	plan := buildPlan(t, "v2_terraform_lock")
+	expected := TerraformLock{Enabled: true, Platforms: []string{"linux_amd64", "darwin_arm64", "windows_amd64"}}
+
+	r.Equal(expected, plan.TerraformLock)
+	r.Equal(expected, plan.Global.TerraformLock)
+	r.Equal(expected, plan.Accounts["foo"].TerraformLock)
+	r.Equal(expected, plan.Envs["staging"].Components["app"].TerraformLock)
+	r.Equal([]string{"app", "db"}, plan.Envs["staging"].TerraformComponents())
+
+	r.Len(plan.Atlantis.RepoCfg.Projects, 2)
+	for _, p := range plan.Atlantis.RepoCfg.Projects {
+		r.Contains(p.Autoplan.WhenModified, ".terraform.lock.hcl")
+	}
+}
+
+func TestTerraformLockDisabled(t *testing.T) {
+	r := require.New(t)
+
+	plan := buildPlan(t, "v2_tf_registry_module_atlantis")
+
+	r.Equal(TerraformLock{}, plan.TerraformLock)
+	r.Equal(TerraformLock{}, plan.Global.TerraformLock)
+	r.NotEmpty(plan.Atlantis.RepoCfg.Projects)
+	for _, p := range plan.Atlantis.RepoCfg.Projects {
+		r.NotContains(p.Autoplan.WhenModified, ".terraform.lock.hcl")
+	}
+}
+
+func TestTerraformLockSkipsNonTerraformComponents(t *testing.T) {
+	r := require.New(t)
+
+	b, e := util.TestFile("v2_cdktf_components")
+	r.NoError(e)
+	fs, _, err := util.TestFs()
+	r.NoError(err)
+	r.NoError(afero.WriteFile(fs, "fogg.yml", b, 0644))
+	c, err := v2.ReadConfig(fs, b, "fogg.yml")
+	r.NoError(err)
+	c.Defaults.Tools.TerraformLock = &v2.TerraformLock{Enabled: util.Ptr(true)}
+
+	plan, err := Eval(c)
+	r.NoError(err)
+
+	env := plan.Envs["test"]
+	r.Equal([]string{"app", "empty", "network-old"}, env.TerraformComponents())
+	r.True(env.Components["app"].TerraformLock.Enabled)
+	r.Equal(v2.DefaultTerraformLockPlatforms, env.Components["app"].TerraformLock.Platforms)
+	r.False(env.Components["lambda"].TerraformLock.Enabled)
+
+	for _, p := range plan.Atlantis.RepoCfg.Projects {
+		if *p.Name == "test_lambda" || *p.Name == "test_network" {
+			r.NotContains(p.Autoplan.WhenModified, ".terraform.lock.hcl", *p.Name)
+		} else {
+			r.Contains(p.Autoplan.WhenModified, ".terraform.lock.hcl", *p.Name)
+		}
+	}
+}

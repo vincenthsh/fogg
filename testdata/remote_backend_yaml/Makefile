@@ -121,6 +121,25 @@ check-plan-global: ## check terraform plans in terraform/global
 	$(MAKE) -C terraform/global check-plan || exit $$?
 .PHONY: check-plan-global
 
+lock: lock-accounts lock-envs lock-global ## update .terraform.lock.hcl in all terraform components
+.PHONY: lock
+
+lock-accounts: ## update .terraform.lock.hcl in terraform/accounts
+	@for account in $(ACCOUNTS); do \
+		$(MAKE) -C terraform/accounts/$$account lock || exit $$?; \
+	done
+.PHONY: lock-accounts
+
+lock-envs: ## update .terraform.lock.hcl in terraform/envs
+	@for env in $(ENVS); do \
+		$(MAKE) -C terraform/envs/$$env lock || exit $$?; \
+	done
+.PHONY: lock-envs
+
+lock-global: ## update .terraform.lock.hcl in terraform/global
+	$(MAKE) -C terraform/global lock || exit $$?
+.PHONY: lock-global
+
 check-docs: ## check terraform docs
 	@for mod in $(MODULES); do \
 		$(MAKE) -C terraform/modules/$$module check-docs || exit $$?; \

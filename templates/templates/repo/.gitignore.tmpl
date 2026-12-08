@@ -6,7 +6,9 @@
 *.tfstate.*.backup
 *.tfstate.backup
 *tfvars
+{{ if not .TerraformLock.Enabled -}}
 .terraform.lock.hcl
+{{ end -}}
 {{ if .Turbo.Enabled -}}
 
 # JS files

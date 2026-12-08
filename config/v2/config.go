@@ -193,6 +193,8 @@ type Tools struct {
 	GitHubActionsCI *GitHubActionsCI `yaml:"github_actions_ci,omitempty"`
 	Atlantis        *Atlantis        `yaml:"atlantis,omitempty"`
 	TfLint          *TfLint          `yaml:"tflint,omitempty"`
+	// TerraformLock is repo-level: it is only read from defaults.tools.
+	TerraformLock *TerraformLock `yaml:"terraform_lock,omitempty"`
 }
 
 type CircleCI struct {
@@ -580,6 +582,17 @@ type CIProviderConfig struct {
 
 type TfLint struct {
 	Enabled *bool `yaml:"enabled,omitempty"`
+}
+
+// TerraformLock configures committed .terraform.lock.hcl files for terraform components.
+type TerraformLock struct {
+	// stop ignoring .terraform.lock.hcl, add a `make lock` target and
+	// make `make init` refuse to modify the lock file
+	// default: false
+	Enabled *bool `yaml:"enabled,omitempty"`
+	// platforms to record provider checksums for in `make lock`
+	// default: [linux_amd64, linux_arm64, darwin_arm64]
+	Platforms []string `yaml:"platforms,omitempty"`
 }
 
 type TurboConfig struct {

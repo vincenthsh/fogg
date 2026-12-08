@@ -1,0 +1,36 @@
+defaults:
+  backend:
+    bucket: buck
+    role: role
+    account_id: "12345"
+    region: us-west-2
+  owner: foo@example.com
+  project: proj
+  tools:
+    atlantis:
+      enabled: true
+      version: 3
+    terraform_lock:
+      enabled: true
+      platforms:
+        - linux_amd64
+        - darwin_arm64
+        - windows_amd64
+  providers:
+    aws:
+      account_id: 00456
+      profile: profile
+      region: us-west-2
+      version: 5.0.0
+  terraform_version: 1.7.5
+accounts:
+  foo: {}
+envs:
+  staging:
+    components:
+      app:
+        module_source: "terraform/modules/my_module"
+      db: {}
+modules:
+  my_module: {}
+version: 2

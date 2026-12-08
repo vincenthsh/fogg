@@ -657,6 +657,10 @@ func (p *Plan) buildAtlantisConfig(c *v2.Config) AtlantisConfig {
 					}
 				}
 				whenModified := []string{"**/*.tf", "**/*.tf.json", "**/*.tfvars", "**/*.tfvars.json"}
+				// fogg's when_modified replaces atlantis' default list, which includes the lock file
+				if d.TerraformLock.Enabled {
+					whenModified = append(whenModified, ".terraform.lock.hcl")
+				}
 				if d.AutoplanRelativeGlobs != nil {
 					whenModified = append(whenModified, d.AutoplanRelativeGlobs...)
 				}
