@@ -4,6 +4,8 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
     labels:
       - bot/merge
@@ -13,7 +15,9 @@ updates:
       atlantis:
         patterns:
           - "github.com/runatlantis/*"
-      terraform:
+      # group name must contain "hashicorp": dependabot_automerge.yml skips
+      # branches containing it so these bumps always get human review
+      hashicorp:
         patterns:
           - "github.com/hashicorp/*"
         exclude-patterns:
@@ -31,11 +35,19 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     labels:
       - bot/merge
     commit-message:
       prefix: "chore: "
     groups:
+      # group name must contain "hashicorp" (see dependabot_automerge.yml)
+      hashicorp:
+        patterns:
+          - "hashicorp/*"
       github-actions:
         patterns:
           - "*"
+        exclude-patterns:
+          - "hashicorp/*"

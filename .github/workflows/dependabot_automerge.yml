@@ -14,7 +14,9 @@ concurrency:
 jobs:
   dependabot:
     runs-on: ubuntu-24.04
-    if: ${{ github.actor == 'dependabot[bot]' }}
+    # hashicorp bumps (group or dependency name in the branch) are never
+    # auto-approved/merged: they require human review. contains() is case-insensitive.
+    if: ${{ github.actor == 'dependabot[bot]' && !contains(github.event.pull_request.head.ref, 'hashicorp') }}
     steps:
       - name: Dependabot metadata
         id: metadata
