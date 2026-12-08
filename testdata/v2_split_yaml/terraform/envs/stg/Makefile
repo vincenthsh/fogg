@@ -2,6 +2,7 @@
 # Make improvements in fogg, so that everyone can benefit.
 
 COMPONENTS=network
+TERRAFORM_COMPONENTS=network
 
 all:
 .PHONY: all
@@ -26,6 +27,13 @@ check-plan: ## check all plans in this environment
 		$(MAKE) -C $$c check-plan || exit $$? ; \
 	done
 .PHONY: check-plan
+
+lock: ## update .terraform.lock.hcl in all terraform components in this env
+	@for c in $(TERRAFORM_COMPONENTS); do \
+		echo $$c; \
+		$(MAKE) -C $$c lock || exit $$? ; \
+	done
+.PHONY: lock
 
 docs: ## generate docs for all components in this env
 	@for c in $(COMPONENTS); do \

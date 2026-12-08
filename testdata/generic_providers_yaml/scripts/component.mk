@@ -99,9 +99,60 @@ clean: ## clean modules and plugins for this component
 test:
 .PHONY: test
 
-init: terraform check-auth ## run terraform init for this component
+init: terraform check-lockfile check-auth ## run terraform init for this component
+ifeq ($(TERRAFORM_LOCK_ENABLED),1)
+	@$(terraform_command) init -input=false -lockfile=readonly || { \
+		echo "terraform init failed. If the error above is about provider dependency changes or the lock file, run 'make lock' in $(REPO_RELATIVE_PATH) and commit .terraform.lock.hcl"; \
+		exit 1; \
+	}
+else
 	@$(terraform_command) init -input=false
+endif
 .PHONY: init
+
+# with terraform_lock enabled, init never writes .terraform.lock.hcl; `make lock` does.
+check-lockfile:
+ifeq ($(TERRAFORM_LOCK_ENABLED),1)
+	@if [ ! -f .terraform.lock.hcl ]; then \
+		echo ".terraform.lock.hcl is missing. Run 'make lock' in $(REPO_RELATIVE_PATH) and commit .terraform.lock.hcl"; \
+		exit 1; \
+	fi
+endif
+.PHONY: check-lockfile
+
+ifeq ($(TERRAFORM_LOCK_ENABLED),1)
+LOCK_PREREQUISITES := terraform
+endif
+
+# Needs registry access only: `init -backend=false` installs modules (which `providers lock`
+# requires) and syncs the lock file with the configuration (adds new providers, drops ones
+# no longer required, keeps locked versions); `providers lock` then records checksums for
+# every platform. Neither touches the backend or cloud credentials.
+# TERRAFORM_LOCK_UPGRADE=1 sets the lock file aside first so the newest versions allowed by
+# the constraints are selected; it is restored if locking fails.
+lock: $(LOCK_PREREQUISITES) ## update .terraform.lock.hcl checksums for all TERRAFORM_LOCK_PLATFORMS
+ifeq ($(TERRAFORM_LOCK_ENABLED),1)
+ifeq ($(TERRAFORM_LOCK_UPGRADE),1)
+	@if [ -f .terraform.lock.hcl ]; then mv -f .terraform.lock.hcl .terraform.lock.hcl.bak; fi
+	@if $(terraform_command) init -backend=false -input=false && \
+		$(terraform_command) providers lock $(addprefix -platform=,$(TERRAFORM_LOCK_PLATFORMS)); then \
+		rm -f .terraform.lock.hcl.bak; \
+	else \
+		if [ -f .terraform.lock.hcl.bak ]; then mv -f .terraform.lock.hcl.bak .terraform.lock.hcl; fi; \
+		echo "terraform lock upgrade failed, the previous .terraform.lock.hcl was restored"; \
+		exit 1; \
+	fi
+else
+	@{ $(terraform_command) init -backend=false -input=false && \
+		$(terraform_command) providers lock $(addprefix -platform=,$(TERRAFORM_LOCK_PLATFORMS)); } || { \
+		echo "terraform lock failed. If a version constraint no longer matches a locked provider version, run 'make lock TERRAFORM_LOCK_UPGRADE=1' in $(REPO_RELATIVE_PATH) and review the .terraform.lock.hcl diff"; \
+		exit 1; \
+	}
+endif
+else
+	@echo "lock: terraform_lock is not enabled (defaults.tools.terraform_lock.enabled in fogg.yml), nothing to do"
+endif
+.PHONY: lock
 
 check-plan: check-auth init refresh-cached ## run a terraform plan and check that it does not fail
 	@if [ "$(TF_BACKEND_KIND)" != "remote" ]; then \

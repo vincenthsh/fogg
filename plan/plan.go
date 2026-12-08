@@ -32,6 +32,7 @@ type Plan struct {
 	Turbo           *TurboConfig          `yaml:"turbo"`
 	Version         string                `yaml:"version"`
 	TFE             *TFEConfig            `yaml:"tfe"`
+	TerraformLock   TerraformLock         `yaml:"terraform_lock"`
 }
 
 // Common represents common fields
@@ -69,6 +70,9 @@ type ComponentCommon struct {
 	PackageJsonFields    map[string]any    `yaml:"package_fields"`
 
 	TfLint TfLint `yaml:"tf_lint"`
+	// TerraformLock is the repo-level terraform_lock plan, set on terraform-kind
+	// components only (zero value when disabled)
+	TerraformLock TerraformLock `yaml:"terraform_lock,omitempty"`
 
 	TravisCI        TravisCIComponent
 	CircleCI        CircleCIComponent
@@ -402,9 +406,38 @@ type Env struct {
 	EKS        *v2.EKSConfig        `yaml:"eks"`
 }
 
+// TerraformComponents returns the sorted names of this env's terraform-kind components
+func (e Env) TerraformComponents() []string {
+	names := []string{}
+	for name, c := range e.Components {
+		if c.Kind.GetOrDefault() == v2.ComponentKindTerraform {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	return names
+}
+
 // TfLint contains a plan for running tflint
 type TfLint struct {
 	Enabled bool `yaml:"enabled"`
+}
+
+// TerraformLock contains the repo-level plan for committed .terraform.lock.hcl files
+type TerraformLock struct {
+	Enabled   bool     `yaml:"enabled,omitempty"`
+	Platforms []string `yaml:"platforms,omitempty"`
+}
+
+func resolveTerraformLock(c *v2.Config) TerraformLock {
+	conf := v2.ResolveTerraformLock(c.Defaults.Common)
+	if !*conf.Enabled {
+		return TerraformLock{}
+	}
+	return TerraformLock{
+		Enabled:   true,
+		Platforms: conf.Platforms,
+	}
 }
 
 // Eval evaluates a config
@@ -420,6 +453,7 @@ func Eval(c *v2.Config) (*Plan, error) {
 	p.Version = v
 
 	var err error
+	p.TerraformLock = resolveTerraformLock(c)
 	p.Global = p.buildGlobal(c)
 	p.Accounts = p.buildAccounts(c)
 	p.Envs, err = p.buildEnvs(c)
@@ -494,6 +528,7 @@ func (p *Plan) buildTFE(c *v2.Config) (*TFEConfig, error) {
 		AdditionalGithubRequiredChecks: []string{},
 	}
 	tfeConfig.ComponentCommon = resolveComponentCommon(c.Defaults.Common, c.Global.Common, c.TFE.Common)
+	tfeConfig.TerraformLock = p.TerraformLock
 	tfeConfig.ModuleSource = c.TFE.ModuleSource
 	tfeConfig.ModuleName = c.TFE.ModuleName
 
@@ -547,6 +582,7 @@ func (p *Plan) buildAccounts(c *v2.Config) map[string]Account {
 		accountPlan := Account{}
 
 		accountPlan.ComponentCommon = resolveComponentCommon(defaults.Common, acct.Common)
+		accountPlan.TerraformLock = p.TerraformLock
 		accountPlan.Name = name
 		accountPlan.Account = name // for backwards compat
 		accountPlan.Env = "accounts"
@@ -675,6 +711,7 @@ func (p *Plan) buildGlobal(conf *v2.Config) Component {
 	global := conf.Global
 
 	componentPlan.ComponentCommon = resolveComponentCommon(defaults.Common, global.Common)
+	componentPlan.TerraformLock = p.TerraformLock
 
 	if componentPlan.ComponentCommon.Backend.Kind == BackendKindS3 {
 		componentPlan.ComponentCommon.Backend.S3.KeyPath = fmt.Sprintf("terraform/%s/global.tfstate", componentPlan.ComponentCommon.Project)
@@ -708,6 +745,9 @@ func (p *Plan) buildEnvs(conf *v2.Config) (map[string]Env, error) {
 			}
 
 			componentPlan.ComponentCommon = resolveComponentCommon(defaults.Common, envConf.Common, componentConf.Common)
+			if componentConf.Kind.GetOrDefault() == v2.ComponentKindTerraform {
+				componentPlan.TerraformLock = p.TerraformLock
+			}
 			accountRemoteStates := v2.ResolveOptionalStringSlice(v2.DependsOnAccountsGetter, defaults.Common, envConf.Common, componentConf.Common)
 			accountBackends := map[string]Backend{}
 			for k, v := range p.Accounts {

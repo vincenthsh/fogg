@@ -1,6 +1,10 @@
 {{ define "make_vars" }}
 export TERRAFORM_VERSION := {{ .TerraformVersion }}
 export TFLINT_ENABLED := {{ if .TfLint.Enabled }}1{{ else }}0{{ end }}
+{{- if .TerraformLock.Enabled }}
+export TERRAFORM_LOCK_ENABLED := 1
+export TERRAFORM_LOCK_PLATFORMS := {{ join " " .TerraformLock.Platforms }}
+{{- end }}
 export TF_PLUGIN_CACHE_DIR := {{ .PathToRepoRoot }}/.terraform.d/plugin-cache
 export TF_BACKEND_KIND := {{ .Backend.Kind }}
 {{ if .Backend.S3 }}

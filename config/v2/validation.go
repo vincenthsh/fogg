@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 
 	"github.com/chanzuckerberg/fogg/errs"
@@ -64,6 +65,7 @@ func (c *Config) Validate(fs afero.Fs) ([]string, error) {
 	errs = multierror.Append(errs, c.validateTFE())
 	errs = multierror.Append(errs, c.ValidateFileDependencies(fs))
 	errs = multierror.Append(errs, c.ValidateAtlantisCustomWorkflows())
+	errs = multierror.Append(errs, c.ValidateToolsTerraformLock())
 
 	// refactor to make it easier to manage these
 	w, e := c.ValidateToolsTfLint()
@@ -369,6 +371,82 @@ func (c *Config) ValidateToolsTfLint() ([]string, error) {
 
 	return warns, errs
 }
+
+var terraformLockPlatformRegex = regexp.MustCompile(`^[a-z0-9]+_[a-z0-9]+$`)
+
+// terraform >= 1.4 only uses the plugin cache for providers matching the lock file
+var terraformLockMinVersion = goVersion.Must(goVersion.NewVersion("1.4.0"))
+
+// ValidateToolsTerraformLock checks that terraform_lock is only set under
+// defaults.tools, that its platforms are well formed and, when enabled, that
+// every terraform component uses terraform >= 1.4.0.
+func (c *Config) ValidateToolsTerraformLock() error {
+	var errs *multierror.Error
+
+	misplaced := func(level string, comm Common) {
+		if comm.Tools != nil && comm.Tools.TerraformLock != nil {
+			errs = multierror.Append(errs, fmt.Errorf("tools.terraform_lock is a repo-level setting and can only be set under defaults.tools, found in %s", level))
+		}
+	}
+	for name, acct := range c.Accounts {
+		misplaced(fmt.Sprintf("accounts/%s", name), acct.Common)
+	}
+	misplaced("global", c.Global.Common)
+	for envName, env := range c.Envs {
+		misplaced(fmt.Sprintf("envs/%s", envName), env.Common)
+		for componentName, component := range env.Components {
+			misplaced(fmt.Sprintf("envs/%s/%s", envName, componentName), component.Common)
+		}
+	}
+	if c.TFE != nil {
+		misplaced("tfe", c.TFE.Common)
+	}
+
+	if c.Defaults.Tools == nil || c.Defaults.Tools.TerraformLock == nil {
+		return errs.ErrorOrNil()
+	}
+	for _, p := range c.Defaults.Tools.TerraformLock.Platforms {
+		if !terraformLockPlatformRegex.MatchString(p) {
+			errs = multierror.Append(errs, fmt.Errorf("tools.terraform_lock.platforms: invalid platform %q, expected <os>_<arch> such as linux_amd64", p))
+		}
+	}
+
+	if !*ResolveTerraformLock(c.Defaults.Common).Enabled {
+		return errs.ErrorOrNil()
+	}
+	checkVersion := func(component string, comms ...Common) {
+		version := lastNonNil(TerraformVersionGetter, comms...)
+		if version == nil {
+			return // reported by the terraform version validation
+		}
+		v, err := goVersion.NewVersion(*version)
+		if err != nil {
+			errs = multierror.Append(errs, fmt.Errorf("tools.terraform_lock requires terraform >= %s, but %s has unparseable terraform_version %q", terraformLockMinVersion, component, *version))
+			return
+		}
+		if v.LessThan(terraformLockMinVersion) {
+			errs = multierror.Append(errs, fmt.Errorf("tools.terraform_lock requires terraform >= %s, but %s uses terraform_version %s", terraformLockMinVersion, component, *version))
+		}
+	}
+	for name, acct := range c.Accounts {
+		checkVersion(fmt.Sprintf("accounts/%s", name), c.Defaults.Common, acct.Common)
+	}
+	checkVersion("global", c.Defaults.Common, c.Global.Common)
+	for envName, env := range c.Envs {
+		for componentName, component := range env.Components {
+			if component.Kind.GetOrDefault() != ComponentKindTerraform {
+				continue
+			}
+			checkVersion(fmt.Sprintf("envs/%s/%s", envName, componentName), c.Defaults.Common, env.Common, component.Common)
+		}
+	}
+	if c.TFE != nil {
+		checkVersion("tfe", c.Defaults.Common, c.Global.Common, c.TFE.Common)
+	}
+
+	return errs.ErrorOrNil()
+}
+
 func (c *Config) WalkComponents(f func(component string, commons ...Common)) {
 	for name, acct := range c.Accounts {
 		f(fmt.Sprintf("accounts/%s", name), c.Defaults.Common, acct.Common)

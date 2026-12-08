@@ -621,3 +621,188 @@ func TestValidateAtlantisCustomWorkflows(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateToolsTerraformLock(t *testing.T) {
+	lock := func(enabled bool, platforms ...string) *Tools {
+		return &Tools{TerraformLock: &TerraformLock{Enabled: util.Ptr(enabled), Platforms: platforms}}
+	}
+	version := func(v string) Common {
+		return Common{TerraformVersion: util.Ptr(v)}
+	}
+	cdktf := ComponentKindCDKTF
+
+	var cases = []struct {
+		label   string
+		config  *Config
+		wantErr string
+	}{
+		{
+			label: "not configured",
+			config: &Config{
+				Defaults: Defaults{Common: version("1.3.0")},
+			},
+		},
+		{
+			label: "enabled with default platforms",
+			config: &Config{
+				Defaults: Defaults{Common: Common{TerraformVersion: util.Ptr("1.4.0"), Tools: lock(true)}},
+				Accounts: map[string]Account{"acct": {}},
+				Envs: map[string]Env{
+					"dev": {Components: map[string]Component{"web": {Common: version("1.7.5")}}},
+				},
+			},
+		},
+		{
+			label: "disabled ignores old terraform",
+			config: &Config{
+				Defaults: Defaults{Common: Common{TerraformVersion: util.Ptr("1.3.0"), Tools: lock(false)}},
+			},
+		},
+		{
+			label: "set below defaults",
+			config: &Config{
+				Defaults: Defaults{Common: version("1.7.5")},
+				Envs: map[string]Env{
+					"dev": {Components: map[string]Component{"web": {Common: Common{Tools: lock(true)}}}},
+				},
+			},
+			wantErr: "can only be set under defaults.tools, found in envs/dev/web",
+		},
+		{
+			label: "set on env",
+			config: &Config{
+				Defaults: Defaults{Common: version("1.7.5")},
+				Envs:     map[string]Env{"dev": {Common: Common{Tools: lock(false)}}},
+			},
+			wantErr: "found in envs/dev",
+		},
+		{
+			label: "set on account",
+			config: &Config{
+				Defaults: Defaults{Common: version("1.7.5")},
+				Accounts: map[string]Account{"acct": {Common: Common{Tools: lock(true)}}},
+			},
+			wantErr: "found in accounts/acct",
+		},
+		{
+			label: "set on global",
+			config: &Config{
+				Defaults: Defaults{Common: version("1.7.5")},
+				Global:   Component{Common: Common{Tools: lock(true)}},
+			},
+			wantErr: "found in global",
+		},
+		{
+			label: "invalid platform",
+			config: &Config{
+				Defaults: Defaults{Common: Common{TerraformVersion: util.Ptr("1.7.5"), Tools: lock(true, "linux_amd64", "Linux-AMD64")}},
+			},
+			wantErr: `invalid platform "Linux-AMD64"`,
+		},
+		{
+			label: "component terraform version too old",
+			config: &Config{
+				Defaults: Defaults{Common: Common{TerraformVersion: util.Ptr("1.7.5"), Tools: lock(true)}},
+				Envs: map[string]Env{
+					"dev": {Components: map[string]Component{"web": {Common: version("1.3.9")}}},
+				},
+			},
+			wantErr: "but envs/dev/web uses terraform_version 1.3.9",
+		},
+		{
+			label: "env terraform version too old",
+			config: &Config{
+				Defaults: Defaults{Common: Common{TerraformVersion: util.Ptr("1.7.5"), Tools: lock(true)}},
+				Envs: map[string]Env{
+					"dev": {Common: version("1.2.0"), Components: map[string]Component{"web": {}}},
+				},
+			},
+			wantErr: "but envs/dev/web uses terraform_version 1.2.0",
+		},
+		{
+			label: "global terraform version too old",
+			config: &Config{
+				Defaults: Defaults{Common: Common{TerraformVersion: util.Ptr("1.3.0"), Tools: lock(true)}},
+			},
+			wantErr: "but global uses terraform_version 1.3.0",
+		},
+		{
+			label: "set on tfe",
+			config: &Config{
+				Defaults: Defaults{Common: version("1.7.5")},
+				TFE:      &TFE{Component: Component{Common: Common{Tools: lock(true)}}},
+			},
+			wantErr: "found in tfe",
+		},
+		{
+			label: "tfe terraform version too old",
+			config: &Config{
+				Defaults: Defaults{Common: Common{TerraformVersion: util.Ptr("1.7.5"), Tools: lock(true)}},
+				TFE:      &TFE{Component: Component{Common: version("1.3.0")}},
+			},
+			wantErr: "but tfe uses terraform_version 1.3.0",
+		},
+		{
+			label: "tfe inherits terraform version from global",
+			config: &Config{
+				Defaults: Defaults{Common: Common{TerraformVersion: util.Ptr("1.7.5"), Tools: lock(true)}},
+				Global:   Component{Common: version("1.4.0")},
+				TFE:      &TFE{},
+			},
+		},
+		{
+			label: "account terraform version too old",
+			config: &Config{
+				Defaults: Defaults{Common: Common{TerraformVersion: util.Ptr("1.7.5"), Tools: lock(true)}},
+				Accounts: map[string]Account{"acct": {Common: version("1.3.9")}},
+			},
+			wantErr: "but accounts/acct uses terraform_version 1.3.9",
+		},
+		{
+			label: "unparseable terraform version",
+			config: &Config{
+				Defaults: Defaults{Common: Common{TerraformVersion: util.Ptr("1.7.5"), Tools: lock(true)}},
+				Envs: map[string]Env{
+					"dev": {Components: map[string]Component{"web": {Common: version("latest")}}},
+				},
+			},
+			wantErr: `envs/dev/web has unparseable terraform_version "latest"`,
+		},
+		{
+			label: "non-terraform components are not checked",
+			config: &Config{
+				Defaults: Defaults{Common: Common{TerraformVersion: util.Ptr("1.7.5"), Tools: lock(true)}},
+				Envs: map[string]Env{
+					"dev": {Components: map[string]Component{"web": {Common: version("1.3.0"), Kind: &cdktf}}},
+				},
+			},
+		},
+	}
+
+	for _, test := range cases {
+		tt := test
+		t.Run(tt.label, func(t *testing.T) {
+			r := require.New(t)
+			err := tt.config.ValidateToolsTerraformLock()
+			if tt.wantErr == "" {
+				r.NoError(err)
+				return
+			}
+			r.Error(err)
+			r.Contains(err.Error(), tt.wantErr)
+		})
+	}
+
+	t.Run("errors are aggregated", func(t *testing.T) {
+		r := require.New(t)
+		config := &Config{
+			Defaults: Defaults{Common: Common{TerraformVersion: util.Ptr("1.3.0"), Tools: lock(true, "bad")}},
+			Global:   Component{Common: Common{Tools: lock(true)}},
+		}
+		err := config.ValidateToolsTerraformLock()
+		r.Error(err)
+		r.Contains(err.Error(), "found in global")
+		r.Contains(err.Error(), `invalid platform "bad"`)
+		r.Contains(err.Error(), "but global uses terraform_version 1.3.0")
+	})
+}

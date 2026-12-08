@@ -3,6 +3,7 @@ package v2
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/chanzuckerberg/fogg/util"
 )
@@ -853,6 +854,30 @@ func ResolveTfLint(commons ...Common) TfLint {
 
 	return TfLint{
 		Enabled: &enabled,
+	}
+}
+
+// DefaultTerraformLockPlatforms are the platforms `make lock` records checksums for
+// when defaults.tools.terraform_lock.platforms is omitted.
+var DefaultTerraformLockPlatforms = []string{"linux_amd64", "linux_arm64", "darwin_arm64"}
+
+// ResolveTerraformLock resolves the repo-level terraform_lock config. It is only
+// read from defaults; setting it anywhere else is a validation error.
+func ResolveTerraformLock(defaults Common) TerraformLock {
+	enabled := false
+	platforms := DefaultTerraformLockPlatforms
+	if defaults.Tools != nil && defaults.Tools.TerraformLock != nil {
+		if defaults.Tools.TerraformLock.Enabled != nil {
+			enabled = *defaults.Tools.TerraformLock.Enabled
+		}
+		if len(defaults.Tools.TerraformLock.Platforms) > 0 {
+			platforms = defaults.Tools.TerraformLock.Platforms
+		}
+	}
+
+	return TerraformLock{
+		Enabled:   &enabled,
+		Platforms: slices.Clone(platforms),
 	}
 }
 

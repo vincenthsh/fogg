@@ -190,6 +190,40 @@ The currently supported CI tools are:
   - `ssh_key_secrets` - list of strings, github actions secrets containing ssh keys for pulling code from private repos
 - `tflint`
   - `enabled` - boolean, enable this CI tool
+- `terraform_lock` - repo-level, only valid under `defaults.tools` (setting it on an account, env,
+  component, `global` or `tfe` is a validation error)
+  - `enabled` - boolean, default `false`. Commit `.terraform.lock.hcl` files for terraform components:
+    the repo root `.gitignore` stops ignoring them, every terraform component gets a
+    [`make lock`](make_targets/lock.md) target, `make init` runs `terraform init -lockfile=readonly`
+    (and fails with a hint to run `make lock` when the lock file is missing or out of date) and,
+    with Atlantis enabled, `.terraform.lock.hcl` is added to each project's `autoplan.when_modified`.
+    Requires `terraform_version` >= 1.4.0 for every terraform component.
+  - `platforms` - list of `<os>_<arch>` strings to record provider checksums for in `make lock`,
+    default `[linux_amd64, linux_arm64, darwin_arm64]`. Include every platform terraform runs on
+    (CI, Atlantis, developer machines); on other platforms `make init` warns and skips the plugin cache
+
+  ```yaml
+  defaults:
+    tools:
+      terraform_lock:
+        enabled: true
+        platforms: [linux_amd64, linux_arm64, darwin_arm64]
+  ```
+
+  Why: a validly signed but malicious provider release can only be kept out of a repo by pinning
+  the exact provider packages it uses. Without a committed lock file, `terraform init` picks the
+  newest version matching the constraints and Atlantis runs `init -upgrade` whenever no
+  `.terraform.lock.hcl` is tracked in git, so a new (possibly compromised) release is adopted
+  silently. With the lock file committed, versions and checksums only change through an
+  explicit, reviewable `make lock`. `terraform providers lock` records `h1:` checksums for every
+  listed platform, so CI and Atlantis on linux and developers on macOS can all verify the same
+  packages; since terraform 1.4 the plugin cache (`TF_PLUGIN_CACHE_DIR`, which fogg sets) is only
+  used for packages whose checksum for the current platform is in the lock file.
+
+  Limitation: only terraform-kind components (accounts, `global`, `tfe` and env components without
+  a `kind` or with `kind: terraform`) are covered. `cdktf` and `terraconstruct` components keep
+  their own `.gitignore` (which ignores `.terraform.lock.hcl`) and have no `lock` target; the
+  env and repo `make lock` targets skip them.
 
 ## envs
 
