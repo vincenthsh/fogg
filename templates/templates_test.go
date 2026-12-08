@@ -2,6 +2,7 @@ package templates
 
 import (
 	"io/fs"
+	"strings"
 	"testing"
 
 	v2 "github.com/chanzuckerberg/fogg/config/v2"
@@ -59,4 +60,38 @@ func TestIndexDTsQuotesPropertyNames(t *testing.T) {
 	r.Contains(tmpl, "jsPropName", "index.d.ts.tmpl must render property keys via jsPropName")
 	r.NotContains(tmpl, "{{$outer.ModulePrefix}}{{.Name}}: any;",
 		"raw interpolation emits unquoted hyphenated keys (TS1005/TS1131)")
+}
+
+// Outputs without a description rendered "* " with a trailing space. Repos that
+// run the pre-commit trailing-whitespace hook after `fogg apply` (the generated
+// fogg CI does) then fail on every regenerated index.d.ts.
+func TestIndexDTsHasNoTrailingWhitespace(t *testing.T) {
+	r := require.New(t)
+
+	f, err := Templates.ModuleInvocation.Open("index.d.ts.tmpl")
+	r.NoError(err)
+	tmpl, err := util.OpenTemplate("index.d.ts", f, Templates.Common)
+	r.NoError(err)
+
+	data := map[string]any{
+		"Env":                "dev",
+		"ComponentName":      "app",
+		"ComponentNameTitle": "App",
+		"Modules": []map[string]any{{
+			"ModuleName":   "main",
+			"ModulePrefix": "",
+			"Outputs": []map[string]any{
+				{"Name": "with_description", "Description": "The ARN"},
+				{"Name": "without_description", "Description": ""},
+			},
+		}},
+	}
+	var out strings.Builder
+	r.NoError(tmpl.Execute(&out, data))
+
+	rendered := out.String()
+	r.Contains(rendered, "* The ARN\n")
+	for i, line := range strings.Split(rendered, "\n") {
+		r.Equal(strings.TrimRight(line, " \t"), line, "line %d has trailing whitespace: %q", i+1, line)
+	}
 }
