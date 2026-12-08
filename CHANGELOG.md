@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.95.4](https://github.com/vincenthsh/fogg/compare/v0.95.3...v0.95.4) (2026-12-08)
+
+
+### Features
+
+* opt-in terraform lock files with make lock and read-only init ([#533](https://github.com/vincenthsh/fogg/issues/533)) ([ef99f1f](https://github.com/vincenthsh/fogg/commit/ef99f1f6dff07e56a4cb726fd83fb4eaa1f523a6))
+* terraform lock files for cdktf and terraconstructs components ([#535](https://github.com/vincenthsh/fogg/issues/535)) ([d28c8ba](https://github.com/vincenthsh/fogg/commit/d28c8ba1dc8ceb2b7abdce04a2a888d0cff6902f))
+
+
+### Misc
+
+* bump github.com/go-git/go-git/v5 ([#531](https://github.com/vincenthsh/fogg/issues/531)) ([9d2ae09](https://github.com/vincenthsh/fogg/commit/9d2ae09d4ba40249a91df236f935e94cb0fe133b))
+* bump github.com/runatlantis/atlantis ([#530](https://github.com/vincenthsh/fogg/issues/530)) ([f02a98b](https://github.com/vincenthsh/fogg/commit/f02a98b8d2fdcdcf35bcc22af5a8a129aa4b9f1a))
+* **release:** keep only directory entries in root exclude-paths ([#526](https://github.com/vincenthsh/fogg/issues/526)) ([1de0cee](https://github.com/vincenthsh/fogg/commit/1de0ceed29554c798f1018182afb2363db21b6b3))
+
+
+### Continuous Integration
+
+* add dependabot cooldown and require human review for hashicorp bumps ([#532](https://github.com/vincenthsh/fogg/issues/532)) ([263a359](https://github.com/vincenthsh/fogg/commit/263a359e0ff0e829b1f705198596ca2e8e06f77f))
+
+
+### BugFixes
+
+* **ci:** build GoReleaser from the fogg tag, gate npm on the helpers release ([#528](https://github.com/vincenthsh/fogg/issues/528)) ([fa22226](https://github.com/vincenthsh/fogg/commit/fa222264d565b6e6930c9847a15dbaa961016a13))
+* **templates:** no trailing whitespace in index.d.ts for undocumented outputs ([#534](https://github.com/vincenthsh/fogg/issues/534)) ([3a7a091](https://github.com/vincenthsh/fogg/commit/3a7a091c4c5c128319f2045f46ed6d27cf800677))
+
 ## [0.95.3](https://github.com/vincenthsh/fogg/compare/v0.95.2...v0.95.3) (2026-11-25)
 
 
