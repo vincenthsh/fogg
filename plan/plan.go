@@ -33,6 +33,7 @@ type Plan struct {
 	Version         string                `yaml:"version"`
 	TFE             *TFEConfig            `yaml:"tfe"`
 	TerraformLock   TerraformLock         `yaml:"terraform_lock"`
+	Mise            Mise                  `yaml:"mise"`
 }
 
 // Common represents common fields
@@ -430,6 +431,8 @@ type TfLint struct {
 type TerraformLock struct {
 	Enabled   bool     `yaml:"enabled,omitempty"`
 	Platforms []string `yaml:"platforms,omitempty"`
+	// FsMirror is the rendered make expression for `-fs-mirror`, empty when unset
+	FsMirror string `yaml:"fs_mirror,omitempty"`
 }
 
 func resolveTerraformLock(c *v2.Config) TerraformLock {
@@ -437,10 +440,14 @@ func resolveTerraformLock(c *v2.Config) TerraformLock {
 	if !*conf.Enabled {
 		return TerraformLock{}
 	}
-	return TerraformLock{
+	lock := TerraformLock{
 		Enabled:   true,
 		Platforms: conf.Platforms,
 	}
+	if conf.FsMirror != nil {
+		lock.FsMirror = v2.RenderFsMirrorPath(*conf.FsMirror)
+	}
+	return lock
 }
 
 // Eval evaluates a config
@@ -471,6 +478,10 @@ func Eval(c *v2.Config) (*Plan, error) {
 	p.CircleCI = p.buildCircleCIConfig(c, v)
 	p.GitHubActionsCI = p.buildGitHubActionsConfig(c, v)
 	p.Atlantis = p.buildAtlantisConfig(c)
+	p.Mise, err = p.buildMise(c)
+	if err != nil {
+		return p, err
+	}
 	p.TFE, err = p.buildTFE(c)
 	if err != nil {
 		return p, err

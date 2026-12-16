@@ -66,6 +66,7 @@ func (c *Config) Validate(fs afero.Fs) ([]string, error) {
 	errs = multierror.Append(errs, c.ValidateFileDependencies(fs))
 	errs = multierror.Append(errs, c.ValidateAtlantisCustomWorkflows())
 	errs = multierror.Append(errs, c.ValidateToolsTerraformLock())
+	errs = multierror.Append(errs, c.ValidateMise())
 
 	// refactor to make it easier to manage these
 	w, e := c.ValidateToolsTfLint()
@@ -411,7 +412,17 @@ func (c *Config) ValidateToolsTerraformLock() error {
 		}
 	}
 
-	if !*ResolveTerraformLock(c.Defaults.Common).Enabled {
+	lockEnabled := *ResolveTerraformLock(c.Defaults.Common).Enabled
+	if m := c.Defaults.Tools.TerraformLock.FsMirror; m != nil {
+		switch {
+		case strings.TrimSpace(*m) == "":
+			errs = multierror.Append(errs, fmt.Errorf("tools.terraform_lock.fs_mirror must not be empty"))
+		case !lockEnabled:
+			errs = multierror.Append(errs, fmt.Errorf("tools.terraform_lock.fs_mirror has no effect unless tools.terraform_lock.enabled is true"))
+		}
+	}
+
+	if !lockEnabled {
 		return errs.ErrorOrNil()
 	}
 	checkVersion := func(component string, comms ...Common) {
@@ -632,4 +643,16 @@ func (c *Config) ValidateAtlantisCustomWorkflows() error {
 	})
 
 	return errs.ErrorOrNil()
+}
+
+// ValidateMise checks that, when mise is enabled, every terraform_lock platform
+// (which drives the mise lockfile platforms) maps to a mise platform.
+func (c *Config) ValidateMise() error {
+	if !ResolveMiseEnabled(c) {
+		return nil
+	}
+	if _, err := ResolveMisePlatforms(c.Defaults.Common); err != nil {
+		return fmt.Errorf("mise.enabled: %w", err)
+	}
+	return nil
 }
