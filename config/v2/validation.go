@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/chanzuckerberg/fogg/errs"
@@ -71,6 +72,7 @@ func (c *Config) Validate(fs afero.Fs) ([]string, error) {
 	w, e := c.ValidateToolsTfLint()
 	warnings = append(warnings, w...)
 	errs = multierror.Append(errs, e)
+	warnings = append(warnings, c.ineffectiveProviderVersions()...)
 
 	return warnings, errs.ErrorOrNil()
 }
@@ -370,6 +372,32 @@ func (c *Config) ValidateToolsTfLint() ([]string, error) {
 	})
 
 	return warns, errs
+}
+
+// ineffectiveProviderVersions warns about provider versions set directly on cdktf and
+// terraconstruct components. Inherited versions are fine, terraform components use those, and
+// required_providers are skipped because their version is mandatory.
+func (c *Config) ineffectiveProviderVersions() []string {
+	var warns []string
+	for envName, env := range c.Envs {
+		for componentName, component := range env.Components {
+			kind := component.Kind.GetOrDefault()
+			if component.Providers == nil || (kind != ComponentKindCDKTF && kind != ComponentKindTerraConstruct) {
+				continue
+			}
+			providers := reflect.ValueOf(*component.Providers)
+			for i := 0; i < providers.NumField(); i++ {
+				provider := providers.Field(i)
+				if provider.IsNil() || provider.Elem().FieldByName("Version").IsNil() {
+					continue
+				}
+				name := strings.Split(providers.Type().Field(i).Tag.Get("yaml"), ",")[0]
+				warns = append(warns, fmt.Sprintf("providers.%s.version has no effect in %s/%s: the provider npm package sets the version for kind %s (see cdktf_dependencies)", name, envName, componentName, kind))
+			}
+		}
+	}
+	sort.Strings(warns)
+	return warns
 }
 
 var terraformLockPlatformRegex = regexp.MustCompile(`^[a-z0-9]+_[a-z0-9]+$`)

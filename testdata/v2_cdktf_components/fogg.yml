@@ -50,6 +50,7 @@ envs:
               enabled: true
               tags:
                 team: TIES
+          datadog: {}
         kind: cdktf
         cdktf_dependencies:
           - name: "@types/aws-lambda"

@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -524,7 +525,7 @@ func applyEnvs(
 				}
 			} else if kind == v2.ComponentKindCDKTF || kind == v2.ComponentKindTerraConstruct {
 				logrus.Warn("module invocations not templated for kind CDKTF")
-				writeYamlFile(fs, withoutTerraformLock(componentPlan), fmt.Sprintf("%s/.fogg-component.yaml", path))
+				writeYamlFile(fs, withoutProviderVersions(withoutTerraformLock(componentPlan)), fmt.Sprintf("%s/.fogg-component.yaml", path))
 				if componentPlan.TerraformLock.Enabled {
 					err = unignoreTerraformLockFile(fs, filepath.Join(path, ".gitignore"))
 					if err != nil {
@@ -841,6 +842,38 @@ func withoutTerraformLock(c plan.Component) plan.Component {
 	c.TerraformLock = plan.TerraformLock{}
 	if c.Global != nil {
 		global := withoutTerraformLock(*c.Global)
+		c.Global = &global
+	}
+	return c
+}
+
+// withoutProviderVersions returns a copy of c (and of its global component) without provider
+// versions: the @cdktn/provider-* npm packages decide those for cdktf and terraconstruct
+// components. Providers are copied because the plan shares them with other components.
+func withoutProviderVersions(c plan.Component) plan.Component {
+	c.ProviderVersions = nil
+
+	providers := reflect.ValueOf(&c.ProviderConfiguration).Elem()
+	for i := 0; i < providers.NumField(); i++ {
+		provider := providers.Field(i)
+		if provider.Kind() != reflect.Ptr || provider.IsNil() || !provider.Elem().FieldByName("Version").IsValid() {
+			continue
+		}
+		unversioned := reflect.New(provider.Type().Elem())
+		unversioned.Elem().Set(provider.Elem())
+		unversioned.Elem().FieldByName("Version").SetString("")
+		provider.Set(unversioned)
+	}
+
+	required := make(map[string]plan.GenericProvider, len(c.RequiredProviders))
+	for name, provider := range c.RequiredProviders {
+		provider.Version = ""
+		required[name] = provider
+	}
+	c.RequiredProviders = required
+
+	if c.Global != nil {
+		global := withoutProviderVersions(*c.Global)
 		c.Global = &global
 	}
 	return c
