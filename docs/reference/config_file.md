@@ -165,6 +165,11 @@ The currently supported providers are:
   - `hostname` - Hostname for the Terraform Enterprise instance
   - `version` - Version of the provider to use
 
+`version` has no effect on `cdktf` and `terraconstruct` components: the npm provider packages
+(`@cdktn/provider-*`, see `cdktf_dependencies`) set it. fogg leaves provider versions out of their
+`.fogg-component.yaml` and warns when one is set directly on such a component. For example,
+`datadog: {}` is enough to enable the Datadog provider.
+
 ### `tools`
 
 Define CI integrations.

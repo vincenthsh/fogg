@@ -41,6 +41,7 @@ envs:
               enabled: true
               tags:
                 team: TIES
+          datadog: {}
         required_providers:
           cloudflare:
             source: cloudflare/cloudflare

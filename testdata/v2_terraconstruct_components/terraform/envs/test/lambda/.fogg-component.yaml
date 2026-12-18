@@ -38,7 +38,6 @@ project: proj
 providers_configuration:
     assert:
         enabled: true
-        version: 0.0.1
     auth0: null
     aws:
         account_id: "123456789012"
@@ -65,7 +64,8 @@ providers_configuration:
           ignore_tags:
             enabled: false
     bless: null
-    datadog: null
+    datadog:
+        enabled: true
     github: null
     grafana: null
     heroku: null
@@ -78,37 +78,9 @@ providers_configuration:
 required_providers:
     cloudflare:
         enabled: true
-        version: ~> 4.0
         source: cloudflare/cloudflare
         config: {}
-provider_versions:
-    archive:
-        source: hashicorp/archive
-        version: ~> 2.0
-    assert:
-        source: bwoznicki/assert
-        version: 0.0.1
-    aws:
-        source: hashicorp/aws
-        version: 0.12.0
-    cloudflare:
-        source: cloudflare/cloudflare
-        version: ~> 4.0
-    local:
-        source: hashicorp/local
-        version: ~> 2.0
-    "null":
-        source: hashicorp/null
-        version: ~> 3.0
-    okta-head:
-        source: okta/okta
-        version: ~> 3.30
-    random:
-        source: hashicorp/random
-        version: ~> 3.4
-    tls:
-        source: hashicorp/tls
-        version: ~> 3.0
+provider_versions: {}
 integration_registry: null
 cdktf_dependencies:
     '@cdktn/provider-aws': ^26.0.0
@@ -214,7 +186,6 @@ global:
     providers_configuration:
         assert:
             enabled: true
-            version: 0.0.1
         auth0: null
         aws:
             account_id: "123456789012"
@@ -248,31 +219,7 @@ global:
         tfe: null
         sops: null
     required_providers: {}
-    provider_versions:
-        archive:
-            source: hashicorp/archive
-            version: ~> 2.0
-        assert:
-            source: bwoznicki/assert
-            version: 0.0.1
-        aws:
-            source: hashicorp/aws
-            version: 0.12.0
-        local:
-            source: hashicorp/local
-            version: ~> 2.0
-        "null":
-            source: hashicorp/null
-            version: ~> 3.0
-        okta-head:
-            source: okta/okta
-            version: ~> 3.30
-        random:
-            source: hashicorp/random
-            version: ~> 3.4
-        tls:
-            source: hashicorp/tls
-            version: ~> 3.0
+    provider_versions: {}
     integration_registry: null
     cdktf_dependencies: {}
     cdktf_dev_dependencies: {}

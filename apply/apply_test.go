@@ -1178,3 +1178,37 @@ func TestApplyEnvsTerraformLockGitignore(t *testing.T) {
 		r.NotContains(read(r, fs, "terraform/envs/env1/existing/.gitignore"), ".terraform.lock.hcl")
 	})
 }
+
+func TestWithoutProviderVersions(t *testing.T) {
+	r := require.New(t)
+	version := "1.2.3"
+	component := func() plan.Component {
+		c := plan.Component{}
+		c.ProviderVersions = map[string]plan.ProviderVersion{"datadog": {Source: "datadog/datadog", Version: &version}}
+		c.ProviderConfiguration = plan.ProviderConfiguration{
+			AWS:     &plan.AWSProvider{Region: "us-west-2"},
+			Datadog: &plan.DatadogProvider{CommonProvider: plan.CommonProvider{Enabled: true, Version: version}},
+			Okta:    &plan.OktaProvider{OrgName: "org", CommonProvider: plan.CommonProvider{Enabled: true, Version: version}},
+		}
+		c.RequiredProviders = map[string]plan.GenericProvider{
+			"foo": {Source: "bar/foo", CommonProvider: plan.CommonProvider{Enabled: true, Version: version}},
+		}
+		return c
+	}
+	in, want := component(), component()
+	inGlobal, wantGlobal := component(), component()
+	in.Global, want.Global = &inGlobal, &wantGlobal
+
+	got := withoutProviderVersions(in)
+	r.Equal(want, in, "the shared plan must not change")
+
+	for _, c := range []plan.Component{got, *got.Global} {
+		out, err := yaml.Marshal(c)
+		r.NoError(err)
+		r.NotContains(string(out), version)
+		r.Equal("us-west-2", c.ProviderConfiguration.AWS.Region)
+		r.True(c.ProviderConfiguration.Datadog.Enabled)
+		r.Equal("org", c.ProviderConfiguration.Okta.OrgName)
+		r.Equal("bar/foo", c.RequiredProviders["foo"].Source)
+	}
+}

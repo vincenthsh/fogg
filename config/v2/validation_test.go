@@ -1,6 +1,7 @@
 package v2
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/chanzuckerberg/fogg/util"
@@ -838,4 +839,43 @@ func TestValidateToolsTerraformLock(t *testing.T) {
 		r.Contains(err.Error(), `invalid platform "bad"`)
 		r.Contains(err.Error(), "but global uses terraform_version 1.3.0")
 	})
+}
+
+func TestIneffectiveProviderVersions(t *testing.T) {
+	cdktf := ComponentKindCDKTF
+	terraconstruct := ComponentKindTerraConstruct
+	versioned := Common{
+		Providers: &Providers{
+			AWS:     &AWSProvider{CommonProvider: CommonProvider{Version: util.Ptr("~> 5.0")}},
+			Datadog: &DatadogProvider{CommonProvider: CommonProvider{Version: util.Ptr("~> 3.0")}},
+		},
+		RequiredProviders: map[string]*GenericProvider{
+			"foo": {Source: "bar/foo", CommonProvider: CommonProvider{Version: util.Ptr("1.0.0")}},
+		},
+	}
+	unversioned := Common{Providers: &Providers{Datadog: &DatadogProvider{}}}
+
+	c := &Config{
+		Defaults: Defaults{Common: versioned},
+		Envs: map[string]Env{
+			"dev": {
+				Common: versioned,
+				Components: map[string]Component{
+					"tf":                  {Common: versioned},
+					"cdktf":               {Kind: &cdktf, Common: versioned},
+					"cdktf-inherited":     {Kind: &cdktf},
+					"construct":           {Kind: &terraconstruct, Common: versioned},
+					"construct-inherited": {Kind: &terraconstruct, Common: unversioned},
+				},
+			},
+		},
+	}
+
+	const warning = "providers.%s.version has no effect in dev/%s: the provider npm package sets the version for kind %s (see cdktf_dependencies)"
+	require.Equal(t, []string{
+		fmt.Sprintf(warning, "aws", "cdktf", cdktf),
+		fmt.Sprintf(warning, "aws", "construct", terraconstruct),
+		fmt.Sprintf(warning, "datadog", "cdktf", cdktf),
+		fmt.Sprintf(warning, "datadog", "construct", terraconstruct),
+	}, c.ineffectiveProviderVersions())
 }

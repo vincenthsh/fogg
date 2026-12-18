@@ -141,6 +141,41 @@ describe.each(IMPLS)(
       })
     }
 
+    it('synthesizes the same with and without provider versions', () => {
+      const synth = (versioned: boolean) => {
+        const version = (v: string) => (versioned ? { version: v } : {})
+        useFixture((c) => {
+          c.providers_configuration.aws_regional_providers = []
+          c.providers_configuration.assert = {
+            enabled: true,
+            ...version('0.0.1'),
+          }
+          c.providers_configuration.datadog = {
+            enabled: true,
+            ...version('3.20.0'),
+          }
+          c.required_providers = {
+            cloudflare: {
+              enabled: true,
+              source: 'cloudflare/cloudflare',
+              config: { api_token: 'tok' },
+              ...version('~> 4.0'),
+            },
+          }
+          if (!versioned) c.provider_versions = {}
+        })
+        return [
+          new FoggStack(Testing.app(), 'MyStack'),
+          new FoggTerraStack(Testing.app(), 'MyStack', terraProps),
+        ].map(synthOrError)
+      }
+      const unversioned = synth(false)
+      expect(unversioned).toEqual(synth(true))
+      for (const s of unversioned) {
+        expect(JSON.parse(s).provider.datadog).toEqual([{}])
+      }
+    })
+
     it('FoggTerraStack rejects regional providers', () => {
       useFixtureFile()
       expect(
