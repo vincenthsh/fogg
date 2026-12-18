@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.0.1](https://github.com/vincenthsh/fogg/compare/cdktf-fogg-helpers-v6.0.0...cdktf-fogg-helpers-v6.0.1) (2026-12-18)
+
+
+### BugFixes
+
+* leave ineffective provider versions out of .fogg-component.yaml ([#538](https://github.com/vincenthsh/fogg/issues/538)) ([2d99650](https://github.com/vincenthsh/fogg/commit/2d996502202926face3b269c37fe246b3d86526c)), closes [#537](https://github.com/vincenthsh/fogg/issues/537)
+
 ## [6.0.0](https://github.com/vincenthsh/fogg/compare/cdktf-fogg-helpers-v5.0.1...cdktf-fogg-helpers-v6.0.0) (2026-11-25)
 
 

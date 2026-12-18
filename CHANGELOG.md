@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.95.5](https://github.com/vincenthsh/fogg/compare/v0.95.4...v0.95.5) (2026-12-18)
+
+
+### BugFixes
+
+* leave ineffective provider versions out of .fogg-component.yaml ([#538](https://github.com/vincenthsh/fogg/issues/538)) ([2d99650](https://github.com/vincenthsh/fogg/commit/2d996502202926face3b269c37fe246b3d86526c)), closes [#537](https://github.com/vincenthsh/fogg/issues/537)
+
 ## [0.95.4](https://github.com/vincenthsh/fogg/compare/v0.95.3...v0.95.4) (2026-12-08)
 
 
