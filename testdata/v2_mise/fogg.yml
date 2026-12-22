@@ -1,0 +1,55 @@
+mise:
+  enabled: true
+plugins:
+  custom_plugins:
+    tflint:
+      format: zip
+      url: https://github.com/terraform-linters/tflint/releases/download/v0.48.0/tflint_{{.OS}}_{{.Arch}}.zip
+    actionlint:
+      format: tar
+      url: https://github.com/rhysd/actionlint/releases/download/v1.6.25/actionlint_1.6.25_{{.OS}}_{{.Arch}}.tar.gz
+    terraform-docs:
+      format: tar
+      url: https://github.com/terraform-docs/terraform-docs/releases/download/v0.16.0/terraform-docs-v0.16.0-{{.OS}}-{{.Arch}}.tar.gz
+    sops:
+      format: bin
+      url: https://github.com/getsops/sops/releases/download/v3.8.1/sops-v3.8.1.{{.OS}}.{{.Arch}}
+    tfmigrate:
+      format: tar
+      url: https://github.com/minamijoyo/tfmigrate/releases/download/v0.3.20/tfmigrate_0.3.20_{{.OS}}_{{.Arch}}.tar.gz
+    hclfmt:
+      format: tar
+      url: https://github.com/minamijoyo/hcledit/releases/download/v0.2.9/hcledit_0.2.9_{{.OS}}_{{.Arch}}.tar.gz
+    terratest_log_parser:
+      format: bin
+      url: https://github.com/gruntwork-io/terratest/releases/download/v0.46.8/terratest_log_parser_{{.OS}}_{{.Arch}}
+  terraform_providers:
+    provider:
+      format: tar
+      url: https://example.com/provider.tar.gz
+defaults:
+  backend:
+    bucket: bucket
+    profile: foo
+    region: region
+  owner: foo@example.com
+  project: foo
+  providers: {}
+  terraform_version: 1.5.7
+  tools:
+    github_actions_ci:
+      enabled: true
+      aws_iam_role_name: infraci
+      aws_region: awsregion
+    terraform_lock:
+      enabled: true
+      platforms:
+        - linux_amd64
+        - darwin_arm64
+accounts:
+  foo: {}
+envs:
+  staging:
+    components:
+      app: {}
+version: 2

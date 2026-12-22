@@ -10,9 +10,32 @@ ACCOUNTS={{ .Accounts | dict | keys | sortAlpha | join " "}}
 all: check
 
 setup: ## set up working directory by installing dependencies
+{{- if .Mise.Enabled }}
+	@command -v mise >/dev/null 2>&1 || { \
+		echo "mise is not installed or not on PATH, see https://mise.jdx.dev/getting-started.html"; \
+		exit 1; \
+	}
+	mise install$(if $(wildcard .config/mise/mise.lock), --locked)
+	@for tool in {{ range $i, $t := .Mise.Tools }}{{ if $i }} {{ end }}{{ $t.Backend }}{{ end }}; do \
+		mise where "$$tool" >/dev/null 2>&1 || { \
+			echo "fogg-owned tool $$tool missing after mise install"; \
+			exit 1; \
+		}; \
+	done
+{{- if .Mise.HasTerraformProviders }}
+	mise exec -- fogg setup
+{{- end }}
+{{- else }}
 	curl -s https://raw.githubusercontent.com/vincenthsh/fogg/v{{ .Version }}/download.sh | bash -s -- -b .fogg/bin v{{.Version}}
 	.fogg/bin/fogg setup
+{{- end }}
 .PHONY: setup
+{{- if .Mise.Enabled }}
+
+mise-lock: ## update .config/mise/mise.lock for all platforms
+	mise lock --platform {{ join "," .Mise.Platforms }}
+.PHONY: mise-lock
+{{- end }}
 
 lint: lint-terraform ## lint the code in this repo
 .PHONY: lint
@@ -46,7 +69,11 @@ fmt: fmt-fogg fmt-accounts fmt-envs fmt-global fmt-modules ## format code in thi
 .PHONY: fmt
 
 fmt-fogg:
+{{- if .Mise.Enabled }}
+	mise exec -- fogg fmt
+{{- else }}
 	.fogg/bin/fogg fmt
+{{- end }}
 .PHONY: fmt-fogg
 
 fmt-accounts: ## format code in terraform/accounts

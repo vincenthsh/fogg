@@ -33,6 +33,7 @@ import (
 //go:embed templates/component/terraconstructs/.prettierignore.create
 //go:embed templates/component/*
 //go:embed templates/env/*
+//go:embed templates/mise/.config/mise/conf.d/fogg.toml.tmpl
 //go:embed templates/module/cdktf/.vscode/launch.json.tmpl
 //go:embed templates/module/cdktf/.eslintrc.json.rm
 //go:embed templates/module/cdktf/.prettierrc.json.tmpl
@@ -76,6 +77,7 @@ type T struct {
 	TurboComponent   fs.FS
 	TurboModule      fs.FS
 	TFE              fs.FS
+	Mise             fs.FS
 }
 
 // we control the inputs so should never panic
@@ -112,4 +114,5 @@ var Templates = &T{
 	TurboComponent:   mustFSSub("templates/turbo/component"),
 	TurboModule:      mustFSSub("templates/turbo/module"),
 	TFE:              mustFSSub("templates/tfe"),
+	Mise:             mustFSSub("templates/mise"),
 }

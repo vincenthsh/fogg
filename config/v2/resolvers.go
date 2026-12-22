@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/chanzuckerberg/fogg/util"
 )
@@ -875,10 +876,78 @@ func ResolveTerraformLock(defaults Common) TerraformLock {
 		}
 	}
 
+	var fsMirror *string
+	if defaults.Tools != nil && defaults.Tools.TerraformLock != nil && defaults.Tools.TerraformLock.FsMirror != nil {
+		m := *defaults.Tools.TerraformLock.FsMirror
+		fsMirror = &m
+	}
+
 	return TerraformLock{
 		Enabled:   &enabled,
 		Platforms: slices.Clone(platforms),
+		FsMirror:  fsMirror,
 	}
+}
+
+// RenderFsMirrorPath renders a terraform_lock.fs_mirror value as a make expression:
+// absolute paths are kept, `~` becomes $(HOME) and anything else is repo relative.
+func RenderFsMirrorPath(p string) string {
+	switch {
+	case p == "~":
+		return "$(HOME)"
+	case strings.HasPrefix(p, "~/"):
+		return "$(HOME)/" + strings.TrimPrefix(p, "~/")
+	case strings.HasPrefix(p, "/"):
+		return p
+	default:
+		return "$(REPO_ROOT)/" + strings.TrimPrefix(p, "./")
+	}
+}
+
+// ResolveMiseEnabled returns whether mise adoption is enabled.
+func ResolveMiseEnabled(c *Config) bool {
+	return c != nil && c.Mise != nil && c.Mise.Enabled != nil && *c.Mise.Enabled
+}
+
+// MisePlatform maps a terraform platform (linux_amd64) to a mise platform key
+// (linux-x64) and the fogg/GOOS/GOARCH names used to render custom plugin URLs.
+type MisePlatform struct {
+	Key  string // mise platform key, e.g. linux-x64
+	OS   string // GOOS, e.g. linux
+	Arch string // GOARCH, e.g. amd64
+}
+
+var misePlatformMap = map[string]MisePlatform{
+	"linux_amd64":   {Key: "linux-x64", OS: "linux", Arch: "amd64"},
+	"linux_arm64":   {Key: "linux-arm64", OS: "linux", Arch: "arm64"},
+	"darwin_amd64":  {Key: "macos-x64", OS: "darwin", Arch: "amd64"},
+	"darwin_arm64":  {Key: "macos-arm64", OS: "darwin", Arch: "arm64"},
+	"windows_amd64": {Key: "windows-x64", OS: "windows", Arch: "amd64"},
+}
+
+// MisePlatformFor maps one terraform platform to its mise platform.
+func MisePlatformFor(tfPlatform string) (MisePlatform, bool) {
+	p, ok := misePlatformMap[tfPlatform]
+	return p, ok
+}
+
+// ResolveMisePlatforms maps the resolved terraform_lock platforms to mise
+// platforms (in order, de-duplicated). Unmappable platforms are an error.
+func ResolveMisePlatforms(defaults Common) ([]MisePlatform, error) {
+	var out []MisePlatform
+	seen := map[string]bool{}
+	for _, tf := range ResolveTerraformLock(defaults).Platforms {
+		p, ok := MisePlatformFor(tf)
+		if !ok {
+			return nil, fmt.Errorf("terraform_lock platform %q has no mise equivalent (supported: linux_amd64, linux_arm64, darwin_amd64, darwin_arm64, windows_amd64)", tf)
+		}
+		if seen[p.Key] {
+			continue
+		}
+		seen[p.Key] = true
+		out = append(out, p)
+	}
+	return out, nil
 }
 
 func ResolveTravis(commons ...Common) *TravisCI {

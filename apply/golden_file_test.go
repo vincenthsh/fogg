@@ -52,6 +52,8 @@ func TestIntegration(t *testing.T) {
 		{"v2_terraconstruct_components"},
 		{"v2_terraform_lock"},
 		{"v2_terraform_lock_cdktf"},
+		{"v2_mise"},
+		{"v2_terraform_lock_fs_mirror"},
 		{"generic_providers_yaml"},
 	}
 

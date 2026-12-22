@@ -151,6 +151,14 @@ type Config struct {
 	TFE      *TFE               `yaml:"tfe,omitempty"`
 	ConfDir  *string            `yaml:"conf_dir,omitempty"`
 	Turbo    *TurboConfig       `yaml:"turbo,omitempty"`
+	Mise     *MiseConfig        `yaml:"mise,omitempty"`
+}
+
+// MiseConfig opts a repo in to managing fogg-owned tools with mise
+// (https://mise.jdx.dev). When enabled, fogg generates .config/mise/conf.d/fogg.toml.
+type MiseConfig struct {
+	// Enabled turns on mise adoption, default: false
+	Enabled *bool `yaml:"enabled,omitempty"`
 }
 
 type TFE struct {
@@ -593,6 +601,9 @@ type TerraformLock struct {
 	// platforms to record provider checksums for in `make lock`
 	// default: [linux_amd64, linux_arm64, darwin_arm64]
 	Platforms []string `yaml:"platforms,omitempty"`
+	// FsMirror is a filesystem mirror passed to `terraform providers lock -fs-mirror`.
+	// Either an absolute path, a repo-relative path or a path starting with `~/`.
+	FsMirror *string `yaml:"fs_mirror,omitempty"`
 }
 
 type TurboConfig struct {

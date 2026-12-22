@@ -23,11 +23,15 @@ func Setup(fs afero.Fs, conf *v2.Config) error {
 	}
 
 	cache := plugins.GetPluginCache(cacheDir)
-	for pluginName, plugin := range conf.Plugins.CustomPlugins {
-		plugin.WithTargetPath(plugins.CustomPluginDir).WithCache(cache)
-		err := apply(pluginName, plugin)
-		if err != nil {
-			return err
+	if v2.ResolveMiseEnabled(conf) {
+		logrus.Info("mise is enabled, custom_plugins are installed by mise, skipping")
+	} else {
+		for pluginName, plugin := range conf.Plugins.CustomPlugins {
+			plugin.WithTargetPath(plugins.CustomPluginDir).WithCache(cache)
+			err := apply(pluginName, plugin)
+			if err != nil {
+				return err
+			}
 		}
 	}
 
