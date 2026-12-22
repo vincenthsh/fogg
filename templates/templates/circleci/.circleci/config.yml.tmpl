@@ -33,10 +33,17 @@ jobs:
       - run: . venv/bin/activate
       - run: pip install awscli --upgrade --user
       - run: aws --version
+{{- if $circleCI.MiseEnabled }}
+      # install mise, `make setup` then runs `mise install` (using .config/mise/mise.lock)
+      - run:
+          command: |
+            curl -fsSL https://mise.run | sh
+            echo 'export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"' >> "$BASH_ENV"
+{{- end }}
       - run: FOGG_VERSION="v{{ $circleCI.FoggVersion }}" make setup
       - run:
           command: |
-            .fogg/bin/fogg apply
+            {{ if $circleCI.MiseEnabled }}fogg{{ else }}.fogg/bin/fogg{{ end }} apply
             if [ "$(git status --porcelain)" != "" ]; then
               echo "git tree is dirty after running fogg apply"
               echo "ensure you run fogg apply on your branch"

@@ -31,6 +31,9 @@ type CIConfig struct {
 	AWSProfiles ciAwsProfiles
 	Buildevents bool
 
+	// MiseEnabled is set from the repo-level mise.enabled so CI templates can install mise
+	MiseEnabled bool
+
 	PreCommit PreCommitConfig
 }
 

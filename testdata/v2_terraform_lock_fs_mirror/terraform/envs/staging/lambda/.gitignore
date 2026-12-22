@@ -1,0 +1,14 @@
+*.d.ts
+*.js
+node_modules
+cdktf.out
+cdktf.log
+*terraform.*.tfstate*
+.terraform
+tsconfig.tsbuildinfo
+!eslint.config.mjs
+
+// build outputs
+cdk.tf.json
+assets
+dist

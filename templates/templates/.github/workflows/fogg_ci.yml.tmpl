@@ -30,6 +30,11 @@ jobs:
         with:
           path: ~/.fogg/cache
           key: fogg-cache-{{`${{ hashFiles('**/.fogg-version') }}`}}
+      {{- if $githubActionsCI.MiseEnabled }}
+      - uses: jdx/mise-action@v5
+        with:
+          github_token: {{`${{ secrets.GITHUB_TOKEN }}`}}
+      {{- end }}
       - run: |
           make setup
           echo "$(pwd)/.fogg/bin" >> "${GITHUB_PATH}"

@@ -21,6 +21,10 @@ check-plan: {{ if .TerraformLock.Enabled }}check-lockfile {{ end }}cdk.tf.json
 {{- if .TerraformLock.Enabled }}
 
 TERRAFORM_LOCK_PLATFORMS := {{ join " " .TerraformLock.Platforms }}
+{{- if .TerraformLock.FsMirror }}
+REPO_ROOT := $(abspath {{ .PathToRepoRoot }})
+TERRAFORM_LOCK_FS_MIRROR = {{ .TerraformLock.FsMirror }}
+{{- end }}
 
 # with terraform_lock enabled, init never writes .terraform.lock.hcl; `make lock` does.
 check-lockfile:
@@ -50,7 +54,7 @@ lock: ## synth, then update .terraform.lock.hcl checksums for all TERRAFORM_LOCK
 ifeq ($(TERRAFORM_LOCK_UPGRADE),1)
 	@if [ -f .terraform.lock.hcl ]; then mv -f .terraform.lock.hcl .terraform.lock.hcl.bak; fi
 	@if terraform init -backend=false -input=false && \
-		terraform providers lock $(addprefix -platform=,$(TERRAFORM_LOCK_PLATFORMS)); then \
+		terraform providers lock {{ if .TerraformLock.FsMirror }}-fs-mirror=$(TERRAFORM_LOCK_FS_MIRROR) {{ end }}$(addprefix -platform=,$(TERRAFORM_LOCK_PLATFORMS)); then \
 		rm -f .terraform.lock.hcl.bak; \
 	else \
 		if [ -f .terraform.lock.hcl.bak ]; then mv -f .terraform.lock.hcl.bak .terraform.lock.hcl; fi; \
@@ -59,7 +63,7 @@ ifeq ($(TERRAFORM_LOCK_UPGRADE),1)
 	fi
 else
 	@{ terraform init -backend=false -input=false && \
-		terraform providers lock $(addprefix -platform=,$(TERRAFORM_LOCK_PLATFORMS)); } || { \
+		terraform providers lock {{ if .TerraformLock.FsMirror }}-fs-mirror=$(TERRAFORM_LOCK_FS_MIRROR) {{ end }}$(addprefix -platform=,$(TERRAFORM_LOCK_PLATFORMS)); } || { \
 		echo "terraform lock failed. If a version constraint no longer matches a locked provider version, run 'make lock TERRAFORM_LOCK_UPGRADE=1' in terraform/envs/{{ .Env }}/{{ .Name }} and review the .terraform.lock.hcl diff"; \
 		exit 1; \
 	}

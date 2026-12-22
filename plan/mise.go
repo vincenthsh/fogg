@@ -15,6 +15,8 @@ import (
 // Mise is the repo-level plan for mise adoption (.config/mise/conf.d/fogg.toml).
 type Mise struct {
 	Enabled bool `yaml:"enabled"`
+	// HasTerraformProviders is true when plugins.terraform_providers is non-empty, `make setup` then still runs `fogg setup`
+	HasTerraformProviders bool `yaml:"has_terraform_providers,omitempty"`
 	// Platforms are mise platform keys (linux-x64, macos-arm64, ...)
 	Platforms []string `yaml:"platforms,omitempty"`
 	// Tools are the fogg-owned tools: fogg itself first, then custom_plugins by name
@@ -62,7 +64,7 @@ func (p *Plan) buildMise(c *v2.Config) (Mise, error) {
 	if err != nil {
 		return Mise{}, fmt.Errorf("mise.enabled: %w", err)
 	}
-	m := Mise{Enabled: true}
+	m := Mise{Enabled: true, HasTerraformProviders: len(c.Plugins.TerraformProviders) > 0}
 	for _, pl := range platforms {
 		m.Platforms = append(m.Platforms, pl.Key)
 	}
@@ -153,25 +155,11 @@ func MapCustomPluginToMise(name string, cp *plugins.CustomPlugin, platforms []v2
 	if len(platforms) > 1 && allEqual(urls) {
 		warns = append(warns, "url does not vary by platform (no {{.OS}}/{{.Arch}}): the same asset is used for every platform, check it is correct")
 	} else {
-		osDup, archDup := false, false
-		for i := range platforms {
-			for j := i + 1; j < len(platforms); j++ {
-				if urls[i] != urls[j] {
-					continue
-				}
-				if platforms[i].Arch != platforms[j].Arch {
-					archDup = true
-				}
-				if platforms[i].OS != platforms[j].OS {
-					osDup = true
-				}
-			}
+		if !strings.Contains(cp.URL, ".Arch") && distinct(platforms, func(p v2.MisePlatform) string { return p.Arch }) {
+			warns = append(warns, "url does not vary by arch (no {{.Arch}}, or a hardcoded arch): platforms with different architectures get the same arch in the asset name, check it is correct (asset names are also case sensitive)")
 		}
-		if archDup {
-			warns = append(warns, "url does not vary by arch (no {{.Arch}}, or a hardcoded arch): platforms with different architectures get the same asset, check it is correct")
-		}
-		if osDup {
-			warns = append(warns, "url does not vary by os (no {{.OS}}, or a hardcoded os): platforms with different operating systems get the same asset, check it is correct")
+		if !strings.Contains(cp.URL, ".OS") && distinct(platforms, func(p v2.MisePlatform) string { return p.OS }) {
+			warns = append(warns, "url does not vary by os (no {{.OS}}, or a hardcoded os): platforms with different operating systems get the same os in the asset name, check it is correct (asset names are also case sensitive)")
 		}
 	}
 
@@ -306,4 +294,14 @@ func tarFormat(u string) string {
 	default:
 		return "tar.gz"
 	}
+}
+
+// distinct reports whether key yields more than one value across the platforms.
+func distinct(platforms []v2.MisePlatform, key func(v2.MisePlatform) string) bool {
+	for _, p := range platforms[1:] {
+		if key(p) != key(platforms[0]) {
+			return true
+		}
+	}
+	return false
 }

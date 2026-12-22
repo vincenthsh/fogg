@@ -21,6 +21,11 @@ install:
   {{- end }}
   - pip install awscli --upgrade
   - aws --version
+  {{- if .MiseEnabled }}
+  # install mise, `make setup` then runs `mise install` (using .config/mise/mise.lock)
+  - curl -fsSL https://mise.run | sh
+  - export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+  {{- end }}
   - FOGG_VERSION="v{{ .FoggVersion }}" travis_retry make setup
   {{- if .Buildevents }}
   - mkdir bin # this is in theory supposed to exist already
@@ -59,7 +64,7 @@ jobs:
           STEP_NAME=fogg-apply-clean.${TRAVIS_JOB_NUMBER}
           STEP_SPAN_ID=$(echo ${STEP_NAME} | sum | cut -f 1 -d \ )
           {{- end }}
-          .fogg/bin/fogg apply
+          {{ if .MiseEnabled }}fogg{{ else }}.fogg/bin/fogg{{ end }} apply
           if [ "$(git status --porcelain)" != "" ]; then
             echo "git tree is dirty after running fogg apply"
             echo "ensure you run fogg apply on your branch"

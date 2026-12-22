@@ -482,6 +482,9 @@ func Eval(c *v2.Config) (*Plan, error) {
 	if err != nil {
 		return p, err
 	}
+	p.TravisCI.MiseEnabled = p.Mise.Enabled
+	p.CircleCI.MiseEnabled = p.Mise.Enabled
+	p.GitHubActionsCI.MiseEnabled = p.Mise.Enabled
 	p.TFE, err = p.buildTFE(c)
 	if err != nil {
 		return p, err
