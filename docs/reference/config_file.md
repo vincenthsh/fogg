@@ -257,8 +257,11 @@ What changes when it is enabled:
 
 - **Generated files.** `.config/mise/conf.d/fogg.toml` is owned by fogg and holds the fogg self-pin
   (`github:vincenthsh/fogg`, at the version running `fogg apply`) and one entry per custom plugin.
-  Files in `conf.d` have the lowest precedence, so a tool pinned in your own `mise.toml` overrides
-  fogg's entry; fogg never touches your `mise.toml`. `.config/mise/mise.lock` is created by you, see
+  Files in `conf.d` have the lowest precedence, so an entry in your own `mise.toml` with the same
+  tool key (for example `github:getsops/sops`) overrides fogg's entry; fogg never touches your
+  `mise.toml`. A different key for the same binary (the `sops` short name resolves to
+  `aqua:getsops/sops`) is a second tool, not an override: remove the plugin from `fogg.yml`
+  instead. Two custom plugins from the same GitHub repo map to the same mise tool and are rejected. `.config/mise/mise.lock` is created by you, see
   below, and committed.
 - **Platforms.** The mise platforms come from `defaults.tools.terraform_lock.platforms` (default
   `linux_amd64`, `linux_arm64`, `darwin_arm64`), mapped to `linux-x64`, `linux-arm64`,

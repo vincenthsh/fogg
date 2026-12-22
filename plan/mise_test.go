@@ -346,3 +346,15 @@ func TestFoggMiseToolSkipsDevBuilds(t *testing.T) {
 	r.NotNil(tool)
 	r.Empty(warns)
 }
+
+func TestBuildMiseDuplicateBackend(t *testing.T) {
+	r := require.New(t)
+	p := &Plan{Version: "0.95.4"}
+	custom := map[string]*plugins.CustomPlugin{
+		"terratest_log_parser": {URL: "https://github.com/gruntwork-io/terratest/releases/download/v0.47.0/terratest_log_parser_{{.OS}}_{{.Arch}}", Format: plugins.TypePluginFormatBin},
+		"pick-instance-id":     {URL: "https://github.com/gruntwork-io/terratest/releases/download/v0.47.0/pick-instance-id_{{.OS}}_{{.Arch}}", Format: plugins.TypePluginFormatBin},
+	}
+	_, err := p.buildMise(miseConfig(true, custom, nil))
+	r.Error(err)
+	r.Contains(err.Error(), "github:gruntwork-io/terratest")
+}

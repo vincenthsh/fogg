@@ -3,8 +3,10 @@
 #
 # This file is owned by fogg and holds the tools fogg manages (fogg itself and
 # plugins.custom_plugins from fogg.yml). Your own mise.toml is never touched by fogg.
-# Files in conf.d have the lowest precedence, so a tool pinned in your mise.toml
-# overrides the entry here.
+# Files in conf.d have the lowest precedence: an entry in your mise.toml with the
+# same tool key (e.g. "github:getsops/sops") overrides the entry here. A different
+# key for the same binary (e.g. the "sops" short name, aqua:getsops/sops) is a
+# second tool, not an override: remove the plugin from fogg.yml instead.
 #
 # Lock all platforms with `make mise-lock` and commit .config/mise/mise.lock.
 

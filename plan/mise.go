@@ -80,6 +80,10 @@ func (p *Plan) buildMise(c *v2.Config) (Mise, error) {
 		names = append(names, name)
 	}
 	sort.Strings(names)
+	owner := map[string]string{}
+	for _, t := range m.Tools {
+		owner[t.Backend] = t.Name
+	}
 	for _, name := range names {
 		tool, warns, err := MapCustomPluginToMise(name, c.Plugins.CustomPlugins[name], platforms)
 		if err != nil {
@@ -89,6 +93,12 @@ func (p *Plan) buildMise(c *v2.Config) (Mise, error) {
 			m.Warnings = append(m.Warnings, fmt.Sprintf("%s: %s", name, w))
 		}
 		if tool != nil {
+			// a mise [tools] key can appear only once per file: two custom_plugins
+			// from the same GitHub repo would render duplicate TOML tables.
+			if other, dup := owner[tool.Backend]; dup {
+				return Mise{}, fmt.Errorf("mise.enabled: custom_plugins %q and %q both map to the mise tool %q; mise installs one tool per key, so keep one of them in fogg.yml and install the other via your own mise.toml", other, name, tool.Backend)
+			}
+			owner[tool.Backend] = name
 			tool.Warnings = warns
 			m.Tools = append(m.Tools, *tool)
 		}
