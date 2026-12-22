@@ -8,27 +8,12 @@
 #
 # Lock all platforms with `make mise-lock` and commit .config/mise/mise.lock.
 
-[tools."github:vincenthsh/fogg"]
-version = "undefined-pre+undefined.dirty"
-
-[tools."github:vincenthsh/fogg".platforms]
-linux-x64 = { asset_pattern = "fogg_undefined-pre+undefined.dirty_linux_amd64.tar.gz" }
-macos-arm64 = { asset_pattern = "fogg_undefined-pre+undefined.dirty_darwin_arm64.tar.gz" }
-
 [tools."github:rhysd/actionlint"]
 version = "1.6.25"
 
 [tools."github:rhysd/actionlint".platforms]
 linux-x64 = { asset_pattern = "actionlint_1.6.25_linux_amd64.tar.gz" }
 macos-arm64 = { asset_pattern = "actionlint_1.6.25_darwin_arm64.tar.gz" }
-
-# WARNING: url does not vary by arch (no {{.Arch}}, or a hardcoded arch): platforms with different architectures get the same arch in the asset name, check it is correct (asset names are also case sensitive)
-[tools."github:open-policy-agent/conftest"]
-version = "0.55.0"
-
-[tools."github:open-policy-agent/conftest".platforms]
-linux-x64 = { asset_pattern = "conftest_0.55.0_linux_x86_64.tar.gz" }
-macos-arm64 = { asset_pattern = "conftest_0.55.0_darwin_x86_64.tar.gz" }
 
 [tools."github:minamijoyo/hcledit"]
 version = "0.2.9"

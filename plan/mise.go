@@ -70,7 +70,9 @@ func (p *Plan) buildMise(c *v2.Config) (Mise, error) {
 	}
 
 	foggTool, warns := foggMiseTool(p.Version, platforms)
-	m.Tools = append(m.Tools, foggTool)
+	if foggTool != nil {
+		m.Tools = append(m.Tools, *foggTool)
+	}
 	m.Warnings = append(m.Warnings, warns...)
 
 	names := make([]string, 0, len(c.Plugins.CustomPlugins))
@@ -95,7 +97,10 @@ func (p *Plan) buildMise(c *v2.Config) (Mise, error) {
 }
 
 // foggMiseTool maps fogg itself. Release assets only exist for darwin and linux (amd64, arm64).
-func foggMiseTool(version string, platforms []v2.MisePlatform) (MiseTool, []string) {
+func foggMiseTool(version string, platforms []v2.MisePlatform) (*MiseTool, []string) {
+	if !isReleaseVersion(version) {
+		return nil, []string{fmt.Sprintf("fogg: version %q is not a release (dev build), fogg is not pinned in mise, pin it in your mise.toml instead", version)}
+	}
 	tool := MiseTool{
 		Name:    foggToolName,
 		Backend: foggMiseBackend,
@@ -113,7 +118,15 @@ func foggMiseTool(version string, platforms []v2.MisePlatform) (MiseTool, []stri
 		})
 	}
 	tool.Warnings = warns
-	return tool, warns
+	return &tool, warns
+}
+
+var releaseVersion = regexp.MustCompile(`^v?\d+\.\d+\.\d+$`)
+
+// isReleaseVersion is true for plain x.y.z versions that have a github release,
+// false for dev builds such as undefined-pre+undefined.dirty or 1.2.3-pre+abc.dirty.
+func isReleaseVersion(v string) bool {
+	return releaseVersion.MatchString(v)
 }
 
 // MapCustomPluginToMise maps a fogg custom plugin to a mise tool for the given platforms.

@@ -334,3 +334,15 @@ func TestMapCustomPluginUppercaseVPrefix(t *testing.T) {
 	r.Equal("1.2.3", tool.Version)
 	r.Equal("V", tool.VersionPrefix)
 }
+
+func TestFoggMiseToolSkipsDevBuilds(t *testing.T) {
+	r := require.New(t)
+	for _, v := range []string{"undefined-pre+undefined.dirty", "0.95.4-pre+abc.dirty", ""} {
+		tool, warns := foggMiseTool(v, allPlatforms)
+		r.Nil(tool, v)
+		r.Len(warns, 1, v)
+	}
+	tool, warns := foggMiseTool("0.95.4", allPlatforms)
+	r.NotNil(tool)
+	r.Empty(warns)
+}

@@ -15,7 +15,7 @@ setup: ## set up working directory by installing dependencies
 		exit 1; \
 	}
 	mise install$(if $(wildcard .config/mise/mise.lock), --locked)
-	@for tool in github:vincenthsh/fogg github:rhysd/actionlint github:open-policy-agent/conftest github:minamijoyo/hcledit github:getsops/sops github:terraform-docs/terraform-docs github:gruntwork-io/terratest github:terraform-linters/tflint github:minamijoyo/tfmigrate; do \
+	@for tool in github:rhysd/actionlint github:minamijoyo/hcledit github:getsops/sops github:terraform-docs/terraform-docs github:gruntwork-io/terratest github:terraform-linters/tflint github:minamijoyo/tfmigrate; do \
 		mise where "$$tool" >/dev/null 2>&1 || { \
 			echo "fogg-owned tool $$tool missing after mise install"; \
 			exit 1; \

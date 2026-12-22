@@ -91,6 +91,8 @@ modules:
 - `envs` - Create separate environments that don't share config
 - `modules` - Manage [modules](https://www.terraform.io/docs/modules/index.html) in
   `terraform/modules` that can be invoked in any workspace for better code reuse.
+- `mise` - Optional, manage fogg itself and `plugins.custom_plugins` with [mise](https://mise.jdx.dev),
+  see [mise](#mise).
 
 ## Common workspace arguments
 
@@ -201,7 +203,13 @@ The currently supported CI tools are:
     project's `autoplan.when_modified`. Requires `terraform_version` >= 1.4.0 for every component.
   - `platforms` - list of `<os>_<arch>` strings to record provider checksums for in `make lock`,
     default `[linux_amd64, linux_arm64, darwin_arm64]`. Include every platform terraform runs on
-    (CI, Atlantis, developer machines); on other platforms `make init` warns and skips the plugin cache
+    (CI, Atlantis, developer machines); on other platforms `make init` warns and skips the plugin cache.
+    When [`mise.enabled`](#mise) is set, the same platforms are also the ones `make mise-lock` locks
+  - `fs_mirror` - optional filesystem mirror, passed to `make lock` as
+    `terraform providers lock -fs-mirror=<path>` so provider packages are read from a local
+    directory instead of being downloaded for every platform. An absolute path, a path relative to
+    the repo root, or a path starting with `~/` (rendered as `$(HOME)/...`). The mirror must contain
+    the packages for every listed platform. It is exported to make as `TERRAFORM_LOCK_FS_MIRROR`
 
   ```yaml
   defaults:
@@ -230,6 +238,65 @@ The currently supported CI tools are:
   are exactly `.terraform.lock.hcl` from those files (other lines, including your own, are kept)
   and logs each file it changes. Turning `terraform_lock` off again does not add the line back:
   delete the committed lock files or re-add the line yourself if you want them ignored again.
+
+## mise
+
+[mise](https://mise.jdx.dev) can install fogg itself and the tools you declare in
+`plugins.custom_plugins`, replacing the download done by `fogg setup`. It is opt in and repo-level:
+
+```yaml
+mise:
+  enabled: true
+```
+
+- `enabled` - boolean, default `false`. When `true`, `fogg apply` generates
+  `.config/mise/conf.d/fogg.toml`. When `false` (or the section is removed), a previously generated
+  file is deleted, but only if it still carries the fogg "Auto-generated" header.
+
+What changes when it is enabled:
+
+- **Generated files.** `.config/mise/conf.d/fogg.toml` is owned by fogg and holds the fogg self-pin
+  (`github:vincenthsh/fogg`, at the version running `fogg apply`) and one entry per custom plugin.
+  Files in `conf.d` have the lowest precedence, so a tool pinned in your own `mise.toml` overrides
+  fogg's entry; fogg never touches your `mise.toml`. `.config/mise/mise.lock` is created by you, see
+  below, and committed.
+- **Platforms.** The mise platforms come from `defaults.tools.terraform_lock.platforms` (default
+  `linux_amd64`, `linux_arm64`, `darwin_arm64`), mapped to `linux-x64`, `linux-arm64`,
+  `macos-x64`, `macos-arm64` and `windows-x64`. Any other terraform platform is a validation error.
+  The fogg self-pin only covers darwin and linux (fogg has no windows release assets).
+- **`make setup`** checks that `mise` is on `PATH`, runs `mise install` (with `--locked` when
+  `.config/mise/mise.lock` exists), then verifies each fogg-owned tool with `mise where`. It still
+  runs `fogg setup` for `plugins.terraform_providers`, which mise does not manage.
+- **`make mise-lock`** runs `mise lock --platform <platforms>` to write `.config/mise/mise.lock`
+  with URLs and checksums for every platform. Run it after changing tools and commit the result.
+  mise only reads config files it trusts: in a fresh checkout run `mise trust` (or set
+  `MISE_TRUSTED_CONFIG_PATHS`) first.
+- **CI.** The GitHub Actions workflow uses `jdx/mise-action` before `make setup`; the CircleCI
+  config installs mise with `curl https://mise.run | sh`. In both, `fogg apply` and `fogg fmt` are
+  run through the mise-installed fogg instead of `.fogg/bin/fogg`.
+
+Backend mapping of each custom plugin:
+
+| custom plugin url | mise tool |
+| --- | --- |
+| `https://github.com/<owner>/<repo>/releases/download/<tag>/<asset>` with the same owner, repo and tag on every platform | `github:<owner>/<repo>`, `version` from the tag (`v` prefix dropped, other prefixes become `version_prefix`), one `asset_pattern` per platform |
+| anything else (other hosts, tags that differ per platform, tags without a version) | `http:<name>`, `version` is the first `x.y.z` in the url, one `url` per platform |
+
+`format: bin` plugins get `bin = "<name>"`; `tar`/`zip` plugins keep `strip_components`. Plugins
+whose version cannot be derived or whose format is unknown are skipped with a warning (pin them in
+your `mise.toml`). `os_map` and `arch_map` are applied when rendering the urls. The fogg self-pin is
+skipped, with a warning, for dev builds (`undefined-pre+undefined.dirty`, `-pre`, `.dirty`): they
+have no release to download.
+
+Warnings: `fogg apply` logs every mapping caveat and writes it as a `# WARNING:` comment above the
+tool in `fogg.toml`. They flag a url that does not vary with `{{.OS}}` or `{{.Arch}}` (or hardcodes
+one), os or arch values missing from `os_map`/`arch_map`, and multi-host or multi-tag urls that fall
+back to the http backend. The github backend matches `asset_pattern` exactly and case
+sensitively, so a flagged tool usually fails `mise lock`. For example conftest publishes
+`conftest_0.55.0_Linux_x86_64.tar.gz` and `conftest_0.55.0_Darwin_arm64.tar.gz`, so a plugin url
+with a hardcoded `x86_64` and lowercase `{{.OS}}` produces `..._darwin_x86_64.tar.gz` for macOS arm64
+and `mise lock` fails with "No matching asset found". Fix it with `{{.OS}}`/`{{.Arch}}` in the url plus
+`os_map`/`arch_map` (for example `linux: Linux`, `amd64: x86_64`), or pin the tool in your `mise.toml`.
 
 ## envs
 

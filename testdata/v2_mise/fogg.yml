@@ -23,9 +23,6 @@ plugins:
     terratest_log_parser:
       format: bin
       url: https://github.com/gruntwork-io/terratest/releases/download/v0.46.8/terratest_log_parser_{{.OS}}_{{.Arch}}
-    conftest:
-      format: tar
-      url: https://github.com/open-policy-agent/conftest/releases/download/v0.55.0/conftest_0.55.0_{{.OS}}_x86_64.tar.gz
   terraform_providers:
     provider:
       format: tar
