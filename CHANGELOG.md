@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.95.6](https://github.com/vincenthsh/fogg/compare/v0.95.5...v0.95.6) (2026-12-25)
+
+
+### Misc
+
+* bump golang.org/x/text from 0.44.0 to 0.45.0 in the gomod group ([#541](https://github.com/vincenthsh/fogg/issues/541)) ([5d1a15f](https://github.com/vincenthsh/fogg/commit/5d1a15fd94406997e92302ccda780ccee4f5c09b))
+* bump the gomod group with 2 updates ([#544](https://github.com/vincenthsh/fogg/issues/544)) ([9437e6c](https://github.com/vincenthsh/fogg/commit/9437e6cd81415dd85c5bbfc06883c36d7a073103))
+
 ## [0.95.5](https://github.com/vincenthsh/fogg/compare/v0.95.4...v0.95.5) (2026-12-18)
 
 
